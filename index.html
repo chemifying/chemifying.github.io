@@ -7,6 +7,8 @@
 <meta name="description" content="Gratis oefenwebsite voor de naamgeving (nomenclatuur) van organische verbindingen: van structuur naar naam, structuren tekenen, foute namen verbeteren, meerkeuze en toetsmodus. Meer dan 1000 moleculen, van alkanen tot aromaten, amines en carbonzuren.">
 <link rel="canonical" href="https://chemifying.github.io/">
 <meta property="og:url" content="https://chemifying.github.io/">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2f3cbe">
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Nomenclatuur oefenen: naamgeving organische chemie">
@@ -68,7 +70,8 @@ main{padding:20px 0 60px}
 .panel{background:var(--panel);border-radius:16px;padding:16px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{border:0;border-radius:0;min-width:52px}
-.seg button[aria-pressed=true]{background:var(--acc);color:#fff}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff;font-weight:700}.seg button[aria-pressed=true]::before{content:"✓ "}
+.chk{font-size:13px;font-weight:600;color:var(--acc);white-space:nowrap}
 :root[data-mode=donker] .seg button[aria-pressed=true]{color:#111}
 .q{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:start}
 @media(max-width:820px){.q{grid-template-columns:1fr}}
@@ -159,12 +162,12 @@ select{max-width:100%}
   <nav id="nav" aria-label="Hoofdmenu">
    <a href="#oefenen">Oefenen</a><a href="#mix">Mijn mix</a><a href="#tekenblad">Tekenblad</a><a href="#spiekbriefje">Spiekbriefje</a><a href="#resultaten">Resultaten</a><a href="#instellingen">Instellingen</a>
   </nav>
-  <div class="score" aria-live="polite"><span title="Score van deze sessie">Score <b id="sScore">0</b></span><span title="Aantal juist na elkaar">🔥 <b id="sStreak">0</b></span></div>
+  <div class="score" role="status" aria-live="polite" aria-label="Score 0, reeks 0 juist na elkaar"><span title="Score van deze sessie" aria-hidden="true">Score <b id="sScore">0</b></span><span title="Reeks: aantal juist na elkaar" aria-hidden="true">🔥 <b id="sStreak">0</b></span></div>
  </div>
 </header>
 <div id="banner"></div>
 <main class="wrap" id="main"><h1>Nomenclatuur oefenen</h1><p>Gratis oefenwebsite om de naamgeving van organische verbindingen onder de knie te krijgen. Geef een molecuul de juiste naam, teken de structuur bij een naam, verbeter foute namen, los meerkeuzevragen op of maak een toets. Met een spiekbriefje met naamgevingsregels en resultaten per stofklasse: alkanen, alkenen, alkynen, cycloalkanen, alcoholen, ethers, aldehyden, ketonen, carbonzuren, esters, amines, amides en aromaten.</p><p class="mute">De oefenwebsite wordt geladen…</p><noscript><p>Zet JavaScript aan om te oefenen.</p></noscript></main>
-<footer><div class="wrap">Naamgevingsregels uit de cursus Organische chemie (HOGENT, graduaat laboratoriumassistentie, L1–L10). Alles wordt enkel in deze browser bewaard.</div></footer>
+<footer><div class="wrap">Gebaseerd op de naamgevingsregels uit de cursus Organische chemie van het graduaat Laboratoriumassistentie aan HOGENT (lessen 1–10). Je voortgang wordt alleen in deze browser bewaard (localStorage), niet op een server. Wissen kan via Resultaten → Alles wissen.</div></footer>
 <div id="toast"></div><div id="modal"></div><div id="side"></div>
 <script src="chem.js"></script>
 <script src="rules.js"></script>

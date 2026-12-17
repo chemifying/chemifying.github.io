@@ -141,34 +141,51 @@ V.tekenblad = function (main) {
      <details style="margin-top:6px"><summary>SMILES (voor de nieuwsgierigen)</summary><code style="overflow-wrap:anywhere">${esc(A.smiles(g))}</code><p class="mute" style="font-size:13px">Een eenvoudige SMILES-schrijfwijze van je tekening (niet canoniek).</p></details>`;
   }
   live();
-  $('#naam').onclick = () => {
+  const lexReady = () => A.loadLexicon().catch(() => null);
+  lexReady();
+  const ezNote = '<p class="mute" style="font-size:14px;margin:.3em 0">Deze C=C kan als Z/E-isomeer (cis/trans) voorkomen: zet (Z)- of (E)- vóór de naam, volgens hoe je de groepen tekent.</p>';
+  $('#naam').onclick = async () => {
     const g = ed.getGraph(); const out = $('#out');
     if (!g.atoms.length) { out.innerHTML = '<p>Teken eerst een structuur.</p>'; return; }
-    if (Chem.valenceProblems(g).length) { out.innerHTML = '<p class="err">Je tekening bevat een onmogelijk atoom. Verbeter dat eerst.</p>'; return; }
+    if (Chem.valenceProblems(g).length) { out.innerHTML = '<p class="err">Je tekening bevat een onmogelijk atoom (rood met !). Verbeter dat eerst.</p>'; return; }
     const hit = A.findDrawn(g);
     if (hit && hit.exact) {
       const m = hit.mol;
       out.innerHTML = '<div class="fb ok"><div class="t">' + esc(A.prefName(m)) + '</div>' + (A.allNames(m).length > 1 ? '<p class="mute" style="margin:.2em 0">Ook juist: ' + A.allNames(m).filter(x => x !== A.prefName(m)).map(esc).join(' · ') + '</p>' : '') + '<ol>' + m.uitleg.map(u => '<li>' + esc(u.replace(/^Stap \d+: /, '')) + '</li>').join('') + '</ol><button id="why2">Toon met nummering</button></div>';
       $('#why2').onclick = () => A.showWhy(m.id);
-    } else {
-      const gr = Chem.groups(Chem.prepare(g));
-      out.innerHTML = '<div class="fb half"><div class="t">Niet in de databank</div><p>Deze molecule zit niet in de databank, ik kan de naam niet met zekerheid geven.' + (hit ? ' (Ze lijkt wel op ' + esc(A.prefName(hit.mol)) + ', maar de Z/E-geometrie is niet duidelijk getekend.)' : '') + '</p><p><b>Herkende groepen:</b> ' + (Object.keys(gr).map(esc).join(', ') || 'geen') + '<br><b>Hoofdgroep volgens de prioriteit:</b> ' + esc(A.mainGroup(gr)) + '</p><p class="mute" style="font-size:14px">Tip: volg het stappenplan in het spiekbriefje.</p></div>';
+      return;
     }
+    out.innerHTML = '<p class="mute">Even zoeken…</p>';
+    await lexReady();
+    const r = A.findLex(g);
+    if (r) {
+      const ook = r.n.slice(1).concat(r.t || [], r.r || []);
+      out.innerHTML = '<div class="fb ok"><div class="t">' + esc(r.n[0]) + '</div>' + (ook.length ? '<p class="mute" style="margin:.2em 0">Ook juist: ' + ook.map(esc).join(' · ') + '</p>' : '') + (r.ez ? ezNote : '') + '<p class="mute" style="font-size:14px;margin:.3em 0">Benoemd met dezelfde cursusregels. Deze molecule zit niet in de oefenvragen, daarom is er geen stapsgewijze uitleg.</p></div>';
+      return;
+    }
+    if (hit) {
+      const nm = A.prefName(hit.mol).replace(/^\(?[EZ]\)?-|^(cis|trans)-/, '');
+      out.innerHTML = '<div class="fb ok"><div class="t">' + esc(nm) + '</div>' + ezNote + '</div>';
+      return;
+    }
+    const gr = Chem.groups(Chem.prepare(g));
+    out.innerHTML = '<div class="fb half"><div class="t">Niet gevonden</div><p>Deze molecule staat niet in de lijst die de app kent (' + ((A.LEX || []).length + A.M.length).toLocaleString('nl-BE') + ' moleculen), dus ik kan de naam niet met zekerheid geven. Dat gebeurt vooral bij grote of ongewone moleculen.</p><p><b>Herkende groepen:</b> ' + (Object.keys(gr).map(esc).join(', ') || 'geen') + '<br><b>Hoofdgroep volgens de prioriteit:</b> ' + esc(A.mainGroup(gr)) + '</p><p class="mute" style="font-size:14px">Tip: volg het stappenplan in het spiekbriefje.</p></div>';
   };
   $('#cmp').onclick = () => { const b = $('#cmpBox'); b.hidden = !b.hidden; if (!b.hidden) $('#cmpIn').focus(); };
-  const doCmp = () => {
+  const doCmp = async () => {
     const out = $('#out'); const v = $('#cmpIn').value;
     if (!v.trim()) { out.innerHTML = '<p>Typ eerst een naam.</p>'; return; }
-    const k = Chem.deacc(Chem.basicNorm(v));
-    const id = A.index[k] || A.index[Chem.loose(Chem.basicNorm(v))];
-    if (!id) { out.innerHTML = '<div class="fb half"><div class="t">Naam niet gevonden</div><p>Die naam staat niet in de databank (of is fout gespeld). Ik kan dus niet zeggen of je tekening klopt.</p></div>'; return; }
-    const m = A.byId[id];
     const g = ed.getGraph();
     if (!g.atoms.length) { out.innerHTML = '<p>Teken eerst een structuur.</p>'; return; }
+    const k = Chem.deacc(Chem.basicNorm(v));
+    const id = A.index[k] || A.index[Chem.loose(Chem.basicNorm(v))];
+    let rec = id ? A.byId[id] : null, label = rec ? A.prefName(rec) : '';
+    if (!rec) { await lexReady(); const r = A.lexByName(v); if (r) { rec = A.lexRecord(r); label = r.n[0]; } }
+    if (!rec) { out.innerHTML = '<div class="fb half"><div class="t">Naam niet gevonden</div><p>Die naam ken ik niet (of hij is anders gespeld). Ik kan dus niet zeggen of je tekening klopt. Kijk ook naar de plaatsnummers en de schrijfwijze.</p></div>'; return; }
     const needSt = /^\(?[EZ]\)?-|^(cis|trans)-/.test(Chem.basicNorm(v));
-    const r = Chem.compareDrawing(g, m, needSt && !!m.stereo);
-    out.innerHTML = r.ok ? '<div class="fb ok"><div class="t">✓ Je tekening komt overeen met ' + esc(A.prefName(m)) + '</div></div>' :
-      '<div class="fb bad"><div class="t">✗ Je tekening is niet ' + esc(A.prefName(m)) + '</div><ul>' + r.details.map(d => '<li>' + esc(d) + '</li>').join('') + '</ul><div class="molbox" style="min-height:140px">' + A.molSvg(m) + '</div></div>';
+    const r = Chem.compareDrawing(g, rec, needSt && !!rec.stereo);
+    out.innerHTML = r.ok ? '<div class="fb ok"><div class="t">✓ Je tekening komt overeen met ' + esc(label) + '</div></div>' :
+      '<div class="fb bad"><div class="t">✗ Je tekening is niet ' + esc(label) + '</div><ul>' + r.details.map(d => '<li>' + esc(d) + '</li>').join('') + '</ul>' + (rec.id ? '<div class="molbox" style="min-height:140px">' + A.molSvg(rec) + '</div>' : '') + '</div>';
   };
   $('#cmpGo').onclick = doCmp; $('#cmpIn').onkeydown = e => { if (e.key === 'Enter') doCmp(); };
   const svgOf = () => { const g = ed.getGraph(); return g.atoms.length ? Chem.svg(g, { scale: 50 }).replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg" style="background:#fff;color:#111"') : null; };
@@ -438,7 +455,7 @@ A.boot = function () {
   A.load();
   A.applyTheme();
   if (A.memOnly) A.banner('Je voortgang kan niet bewaard worden (de opslag van je browser is uitgeschakeld). De app werkt verder, maar vergeet alles als je de pagina sluit.');
-  $('#hamb').onclick = () => { const n = $('#nav'); n.classList.toggle('open'); $('#hamb').setAttribute('aria-expanded', String(n.classList.contains('open'))); };
+  $('#hamb').onclick = () => { const n = $('#nav'); n.classList.toggle('open'); const o = n.classList.contains('open'); $('#hamb').setAttribute('aria-expanded', String(o)); $('#hamb').setAttribute('aria-label', o ? 'Menu sluiten' : 'Menu openen'); };
   document.addEventListener('keydown', keys);
   G.addEventListener('hashchange', A.route);
   G.addEventListener('error', e => { try { A.toast('Er ging iets mis: ' + (e.message || 'onbekende fout') + '. Je kan gewoon verder.', null, 4000); } catch (x) {} });

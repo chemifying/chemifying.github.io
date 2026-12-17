@@ -79,7 +79,7 @@ A.PRESETS = [
 // klassen die als hoofdgroep een eigen naamdeel hebben (voor de labels)
 A.KLASLABEL = {};
 A.ROWS.forEach(r => { A.KLASLABEL[r.id] = r.naam.replace(/ \(.*$/, ''); });
-Object.assign(A.KLASLABEL, { alkaan: 'Alkanen', halogeen: 'Halogeenalkanen', amine1: 'Aminen (primair)', amine23: 'Aminen (sec./tert.)', benzeen1: 'Benzeen (1 groep)', benzeen2: 'Benzeen (2 groepen)', benzeen3: 'Benzeen (3+ groepen)', dicarbonzuur: 'Dicarbonzuren', heteroarom: 'Meerkernig / heterocyclisch', vertakt: 'Vertakte alkanen' });
+Object.assign(A.KLASLABEL, { alkaan: 'Alkanen', halogeen: 'Halogeenalkanen', amine1: 'Aminen (primair)', amine23: 'Aminen (sec./tert.)', benzeen1: 'Benzeen (1 groep)', benzeen2: 'Benzeen (2 groepen)', benzeen3: 'Benzeen (3+ groepen)', dicarbonzuur: 'Dicarbonzuren', heteroarom: 'Meerkernig en heterocyclisch', vertakt: 'Vertakte alkanen' });
 // welk deel van het spiekbriefje hoort bij een hoofdgroep
 A.KLAS2RULE = { alkaan: 'alkaan', vertakt: 'alkaan', cyclo: 'cyclo', alkeen: 'alkeen', dieen: 'alkeen', alkyn: 'alkyn', eenyn: 'alkyn', halogeen: 'halogeen', alcohol: 'alcohol', polyol: 'alcohol', fenol: 'fenol', ether: 'ether', sulfide: 'ether', aldehyde: 'aldehyde', keton: 'keton', carbonzuur: 'carbonzuur', dicarbonzuur: 'carbonzuur', zout: 'carbonzuur', ester: 'ester', zuurhalogenide: 'zuurhalogenide', anhydride: 'anhydride', thiol: 'thiol', amine1: 'amine', amine23: 'amine', amide: 'amide', nitril: 'nitril', nitro: 'nitro', benzeen1: 'aromaat', benzeen2: 'aromaat', benzeen3: 'aromaat', triv_arom: 'aromaat', heteroarom: 'aromaat' };
 A.HGLABEL = {
@@ -358,6 +358,7 @@ A.sess = null;    // lopende oefensessie
 A.updateHeader = function () {
   $('#sScore').textContent = A.sess ? A.sess.score : (A.lastScore || 0);
   $('#sStreak').textContent = A.sess ? A.sess.streak : 0;
+  const sc = $('.score'); if (sc) sc.setAttribute('aria-label', 'Score ' + $('#sScore').textContent + ', reeks ' + $('#sStreak').textContent + ' juist na elkaar');
 };
 A.record = function (q, res) {
   const S = A.S, m = q.mol;
@@ -464,4 +465,46 @@ A.mainGroup = function (groups) { for (const [k, n] of A.PRIO) if (groups[k]) re
 
 A.fmtTime = ms => { const m = Math.round(ms / 60000); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' u ' + (m % 60) + ' min'; };
 A.pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+})(window);
+
+/* ---------------- lexicon voor het Tekenblad (veel meer moleculen, enkel naam) ---------------- */
+(function (G) {
+const A = G.App, Chem = G.Chem;
+let lexP = null;
+const strip = el => el.replace(/[+-]$/, '');
+const CODE = { C: ['C', 0], O: ['O', 0], N: ['N', 0], S: ['S', 0], F: ['F', 0], L: ['Cl', 0], B: ['Br', 0], I: ['I', 0], P: ['N', 1], M: ['O', -1], Q: ['S', -1], A: ['Na', 1], K: ['K', 1] };
+A.lexGraph = r => {
+  if (r._g) return r._g;
+  const b = r.b, bonds = [];
+  for (let i = 0; i < b.length; i += 3) bonds.push({ a: b.charCodeAt(i) - 48, b: b.charCodeAt(i + 1) - 48, o: +b[i + 2] });
+  r._g = { atoms: r.e.split('').map(c => ({ el: CODE[c][0], charge: CODE[c][1], x: 0, y: 0 })), bonds };
+  return r._g;
+};
+const keyOf = atoms => atoms.map(a => a.el).sort().join(',');
+A.loadLexicon = function () {
+  if (lexP) return lexP;
+  lexP = fetch('lexicon.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(list => {
+    A.LEX = list; A.LEXB = {}; A.LEXI = {};
+    list.forEach(r => {
+      const k = r.e.split('').map(c => CODE[c][0]).sort().join(',');
+      (A.LEXB[k] = A.LEXB[k] || []).push(r);
+      r.n.concat(r.t || [], r.r || []).forEach(n => { const x = Chem.deacc(Chem.basicNorm(n)); if (!(x in A.LEXI)) A.LEXI[x] = r; const l = Chem.loose(Chem.basicNorm(n)); if (!(l in A.LEXI)) A.LEXI[l] = r; });
+    });
+    return list;
+  }).catch(e => { lexP = null; throw e; });
+  return lexP;
+};
+A.findLex = function (g) {
+  if (!A.LEXB) return null;
+  const p = Chem.prepare(g);
+  if (!p.atoms.length) return null;
+  const cands = A.LEXB[keyOf(p.atoms)] || [];
+  for (const r of cands) {
+    r._p = r._p || Chem.prepare(A.lexGraph(r));
+    if (r._p.bonds.length === p.bonds.length && Chem.isomorphism(r._p, p)) return r;
+  }
+  return null;
+};
+A.lexRecord = r => { const g = A.lexGraph(r); return { atomen: g.atoms.map(a => [a.el, 0, 0, a.charge]), bindingen: g.bonds.map(b => [b.a, b.b, b.o]) }; };
+A.lexByName = function (v) { if (!A.LEXI) return null; return A.LEXI[Chem.deacc(Chem.basicNorm(v))] || A.LEXI[Chem.loose(Chem.basicNorm(v))] || null; };
 })(window);

@@ -28,21 +28,21 @@ V.oefenen = function (main) {
   const resume = A.sess && !A.sess.done ? '<div class="card" style="margin:12px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span>Je hebt een sessie bezig: <b>' + esc(MODENAAM[A.sess.mode]) + '</b>, vraag ' + (A.sess.i + 1) + (A.sess.n ? '/' + A.sess.n : '') + '.</span><button class="p" id="resume">Ga verder</button><button id="stopSess">Stoppen</button></div>' : '';
   const toetsResume = S.toets && !S.toets.done && !(A.sess && A.sess.mode === 'toets') ? '<div class="card" style="margin:12px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span>Er loopt nog een <b>toets</b> (vraag ' + (S.toets.i + 1) + '/' + S.toets.items.length + ').</span><button class="p" id="resumeToets">Toets verdergaan</button><button id="dropToets">Toets stopzetten</button></div>' : '';
   const errs = S.history.filter(h => h.status !== 'juist');
-  const tiles = [['sn', 'Structuur → naam', 'Je ziet een structuur, typ de naam'], ['ns', 'Naam → structuur', 'Je krijgt een naam, teken de structuur'], ['gemengd', 'Gemengd', 'Wisselt af: structuur→naam, naam→structuur en fout verbeteren'], ['fv', 'Fout verbeteren', 'Je krijgt een foute naam, typ de juiste']];
-  const small = [['mc', 'Meerkeuze', 'Kies de juiste uit vier: makkelijk om op te starten'], ['toets', 'Toetsmodus', '20 vragen, geen hints, optionele timer, score op 20'], ['herhaal', 'Herhaal mijn fouten', 'Alleen moleculen die je eerder fout had']];
+  const tiles = [['sn', 'Structuur → naam', 'Je ziet een structuur en typt de naam'], ['ns', 'Naam → structuur', 'Je krijgt een naam en tekent de structuur'], ['gemengd', 'Gemengd', 'Wisselt af tussen structuur → naam, naam → structuur en fout verbeteren'], ['fv', 'Fout verbeteren', 'Je krijgt een foute naam en typt de juiste naam']];
+  const small = [['mc', 'Meerkeuze', 'Kies de juiste naam of structuur uit vier antwoorden: ideaal om mee te beginnen'], ['toets', 'Toetsmodus', '20 vragen, geen hints, optionele timer, score op 20'], ['herhaal', 'Herhaal mijn fouten', 'Alleen moleculen die je eerder fout had']];
   const n = mix.aantal;
   main.innerHTML = `
-  <div class="hero"><div><h1>Naamgeving oefenen</h1><p style="font-size:18px">Oefen de naamgeving van organische verbindingen zoals in de cursus: van structuur naar naam, van naam naar structuur, en foute namen verbeteren.</p></div>
+  <div class="hero"><div><h1>Nomenclatuur oefenen</h1><p style="font-size:18px">Oefen de naamgeving (nomenclatuur) van organische verbindingen zoals in de cursus: van structuur naar naam, van naam naar structuur, en foute namen verbeteren.</p></div>
   <div class="art molbox" aria-hidden="true">${hero ? A.molSvg(hero, { numbering: hero.nummering, color: true }) : ''}</div></div>
   ${resume}${toetsResume}
   <h2 class="sr">Kies een modus</h2>
-  <div class="tiles" role="radiogroup" aria-label="Oefenmodus">${tiles.map(t => `<button class="tile${sel === t[0] ? ' sel' : ''}" role="radio" aria-checked="${sel === t[0]}" data-m="${t[0]}"><span class="pic">${tilePic(t[0])}</span><b>${t[1]}</b><span class="mute">${t[2]}</span></button>`).join('')}</div>
-  <div class="tiles small" role="radiogroup" aria-label="Andere modi">${small.map(t => `<button class="tile${sel === t[0] ? ' sel' : ''}" role="radio" aria-checked="${sel === t[0]}" data-m="${t[0]}"><b>${t[1]}</b><span class="mute">${t[2]}${t[0] === 'herhaal' ? ' (' + new Set(errs.map(h => h.id)).size + ' moleculen)' : ''}</span></button>`).join('')}</div>
+  <div class="tiles" role="radiogroup" aria-label="Oefenmodus">${tiles.map(t => `<button class="tile${sel === t[0] ? ' sel' : ''}" role="radio" aria-checked="${sel === t[0]}" data-m="${t[0]}"><span class="pic">${tilePic(t[0])}</span><b>${t[1]}${sel === t[0] ? ' <span class="chk">✓ gekozen</span>' : ''}</b><span class="mute">${t[2]}</span></button>`).join('')}</div>
+  <div class="tiles small" role="radiogroup" aria-label="Andere modi">${small.map(t => `<button class="tile${sel === t[0] ? ' sel' : ''}" role="radio" aria-checked="${sel === t[0]}" data-m="${t[0]}"><b>${t[1]}${sel === t[0] ? ' <span class="chk">✓ gekozen</span>' : ''}</b><span class="mute">${t[2]}${t[0] === 'herhaal' ? ' (' + new Set(errs.map(h => h.id)).size + ' moleculen)' : ''}</span></button>`).join('')}</div>
   <div class="panel" style="display:flex;flex-direction:column;gap:12px">
     <div><b>Je oefent:</b> ${esc(A.mixSummary())} · niveau ${mix.niveau}${mix.mengen ? ' (gemengd)' : ''} · ${pool.length} moleculen beschikbaar <a href="#mix" style="margin-left:8px">Mix aanpassen</a></div>
     <div class="row" id="optsRow"></div>
     ${dm ? '<p class="err" role="alert" style="margin:0">' + esc(dm) + '</p>' : pool.length < 10 ? '<p style="margin:0;color:var(--half)" role="status">Je mix bevat maar ' + pool.length + ' moleculen, vragen zullen snel herhalen. Zet een extra klasse aan of vink "niveaus mengen" aan.</p>' : ''}
-    <div class="row"><button class="p" id="start" ${pool.length ? '' : 'disabled aria-disabled="true"'} style="min-width:160px;font-size:18px">Start</button><span class="mute" id="startWhy"></span></div>
+    <div class="row"><button class="p" id="start" ${pool.length ? '' : 'disabled aria-disabled="true"'} style="min-width:160px;font-size:18px">Start oefening</button><span class="mute" id="startWhy"></span></div>
   </div>`;
   function opts() {
     const m = A.startMode || 'sn';
@@ -51,7 +51,7 @@ V.oefenen = function (main) {
       const t = A.toetsTimer || 0;
       h = '<span>Timer:</span><span class="seg" role="group" aria-label="Timer">' + [0, 15, 30, 45].map(x => `<button data-tm="${x}" aria-pressed="${t === x}">${x ? x + ' min' : 'uit'}</button>`).join('') + '</span><span class="mute">20 vragen, gemengde modi, geen hints en geen feedback tijdens de toets.</span>';
     } else {
-      h = '<span>Aantal vragen:</span><span class="seg" role="group" aria-label="Aantal vragen">' + [10, 20, 50, 0].map(x => `<button data-n="${x}" aria-pressed="${n === x}">${x || '∞'}</button>`).join('') + '</span>';
+      h = '<span>Aantal vragen:</span><span class="seg" role="group" aria-label="Aantal vragen">' + [10, 20, 50, 0].map(x => `<button data-n="${x}" aria-pressed="${n === x}"${x ? '' : ' aria-label="onbeperkt" title="onbeperkt"'}>${x || '∞'}</button>`).join('') + '</span>';
       if (m === 'fv') h += `<label class="row" style="gap:6px"><input type="checkbox" id="ftK" ${A.S.settings.foutType ? 'checked' : ''}> ook het type fout kiezen</label><label class="row" style="gap:6px"><input type="checkbox" id="zS" ${A.S.settings.zonderStructuur ? 'checked' : ''}> zonder structuur (eerst zelf bedenken)</label>`;
       if (m === 'mc') h += '<span>Variant:</span><span class="seg" role="group" aria-label="Variant meerkeuze">' + [['beide', 'afwisselend'], ['naam', 'kies de naam'], ['structuur', 'kies de structuur']].map(([k, l]) => `<button data-mv="${k}" aria-pressed="${A.S.settings.mcVariant === k}">${l}</button>`).join('') + '</span>';
       if (m === 'gemengd') { const g = A.S.settings.gemengd; h += '<span class="mute">Verhouding structuur→naam / naam→structuur / fout verbeteren: ' + g.join(' / ') + ' (aan te passen in Instellingen)</span>'; }
