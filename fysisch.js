@@ -121,7 +121,7 @@ function stofNaam(id) { const d = STOF[id]; return naam(d.s) || id; }
 function stofLabel(id) {
   const d = STOF[id], n = stofNaam(id);
   const extra = [d.triv, d.cursus ? 'in de cursus: ' + d.cursus : ''].filter(Boolean);
-  return esc(n) + (extra.length ? ' <span class="mute" style="font-size:.85em">(' + esc(extra.join('; ')) + ')</span>' : '');
+  return esc(n) + (extra.length ? ' <span class="mute" style="font-size:max(13px,.85em)">(' + esc(extra.join('; ')) + ')</span>' : '');
 }
 function draw(smi, label, scale) { return A.molSvg({ g: graphOf(smi) }, { aria: 'Structuur van ' + label, scale: scale || 34 }); }
 const kpT = v => String(v).replace('.', ',').replace('-', '−') + ' °C';
@@ -214,7 +214,7 @@ const MAKE = {
     const best = s.slice().sort((a, b) => sterk ? b.k - a.k : a.k - b.k)[0];
     const wat = base ? 'base' : 'zuur';
     const uitleg = base ? 'Volgens de cursus (L8): secundair > primair > tertiair amine > NH₃. Alkylgroepen duwen elektronen (+I) naar N.' : 'Volgorde uit de cursus: carbonzuur > fenol > water > alcohol. Bij carbonzuren maakt een langere alkylgroep (+I) het zuur zwakker.';
-    return { type: 'zuur', vraag: 'Welke stof is de ' + (sterk ? 'sterkste' : 'zwakste') + ' ' + wat + '?', opties: s.map(x => ({ html: esc(x.n) + (x.triv ? ' <span class="mute" style="font-size:.85em">(' + esc(x.triv) + ')</span>' : ''), smi: x.s, label: x.n, info: (base ? 'Kb ' : 'Kz ') + x.t })), juist: s.indexOf(best), uitleg };
+    return { type: 'zuur', vraag: 'Welke stof is de ' + (sterk ? 'sterkste' : 'zwakste') + ' ' + wat + '?', opties: s.map(x => ({ html: esc(x.n) + (x.triv ? ' <span class="mute" style="font-size:max(13px,.85em)">(' + esc(x.triv) + ')</span>' : ''), smi: x.s, label: x.n, info: (base ? 'Kb ' : 'Kz ') + x.t })), juist: s.indexOf(best), uitleg };
   },
   stelling() { const s = pick(STEL); return { type: 'stelling', vraag: s.t, juist: s.juist ? 0 : 1, opties: ['Juist', 'Fout'], uitleg: s.u }; }
 };

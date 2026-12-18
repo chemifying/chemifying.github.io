@@ -89,12 +89,11 @@ function nieuweTeken() {
   const twee = it.p.s.includes('.');
   box.innerHTML = '<h2 style="font-size:20px">' + esc(it.vraag || (twee ? 'Teken beide producten.' : 'Teken het (hoofd)product.')) + '</h2>' + schema(it, false) +
     '<p class="mute" style="margin:4px 0 10px">' + esc(it.titel.replace(/\s*\(.*\)$/, '').replace(/→.*$/, '')) + ' · ' + esc(LES[it.les]) + '</p><div id="ed"></div>' +
-    '<p class="row" style="margin-top:10px"><button type="button" class="p" id="rxChk">Controleer</button><button type="button" id="rxWeet">Ik weet het niet</button><button type="button" id="rxClr">Wis tekening</button></p><div id="rxFb"></div>';
+    '<p class="row" style="margin-top:10px"><button type="button" class="p" id="rxChk">Controleer</button><button type="button" id="rxWeet">Ik weet het niet</button></p><div id="rxFb"></div>';
   const ed = Editor.create($('#ed'), { grid: A.S.settings.raster, autoTidy: () => A.S.settings.rechttrekken !== false, confirm: (t, fn) => A.confirm(t, fn, 'Wissen') });
   A.reac.ed = ed; A.reac.it = it;
-  $('#rxClr').onclick = () => { if (!ed.isEmpty()) A.confirm('De hele tekening wissen?', () => ed.clear(), 'Wissen'); };
   const klaar = (ok, g, extra) => {
-    $('#rxChk').disabled = true; $('#rxWeet').disabled = true; $('#rxClr').disabled = true;
+    $('#rxChk').disabled = true; $('#rxWeet').disabled = true;
     $('#rxFb').innerHTML = '<div class="fb ' + (ok ? 'ok' : 'bad') + '" role="status"><div class="t"><span aria-hidden="true">' + (ok ? '✓' : '✗') + '</span> ' + (ok ? 'Juist!' : 'Niet juist.') + '</div>' + (extra || '') +
       '<p>Het product is <b>' + esc(it.p.n) + '</b>.</p>' + schema(it, true) + '<p>' + esc(it.uitleg) + '</p><p style="margin-bottom:0"><button type="button" class="p" id="rxNx">Volgende reactie</button></p></div>';
     $('#rxNx').onclick = nieuweTeken; $('#rxNx').focus();

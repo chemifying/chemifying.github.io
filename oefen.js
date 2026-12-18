@@ -39,7 +39,7 @@ V.oefenen = function (main) {
   <div class="tiles" role="radiogroup" aria-label="Oefenmodus">${tiles.map(t => `<button class="tile${sel === t[0] ? ' sel' : ''}" role="radio" aria-checked="${sel === t[0]}" data-m="${t[0]}"><span class="pic">${tilePic(t[0])}</span><b>${t[1]}${sel === t[0] ? ' <span class="chk">✓ gekozen</span>' : ''}</b><span class="mute">${t[2]}</span></button>`).join('')}</div>
   <div class="tiles small" role="radiogroup" aria-label="Andere modi">${small.map(t => `<button class="tile${sel === t[0] ? ' sel' : ''}" role="radio" aria-checked="${sel === t[0]}" data-m="${t[0]}"><b>${t[1]}${sel === t[0] ? ' <span class="chk">✓ gekozen</span>' : ''}</b><span class="mute">${t[2]}${t[0] === 'herhaal' ? ' (' + new Set(errs.map(h => h.id)).size + ' moleculen)' : ''}</span></button>`).join('')}</div>
   <div class="panel" style="display:flex;flex-direction:column;gap:12px">
-    <div><b>Je oefent:</b> ${esc(A.mixSummary())} · niveau ${mix.niveau}${mix.mengen ? ' (gemengd)' : ''} · ${pool.length} moleculen beschikbaar <a href="#mix" style="margin-left:8px">Mix aanpassen</a></div>
+    <div><b>Je oefent:</b> ${esc(A.mixSummary())} · niveau ${mix.niveau}${mix.mengen ? ' (gemengd)' : ''} · ${pool.length} moleculen beschikbaar <a href="#mix" class="linkbtn" style="margin-left:8px">Mix aanpassen</a></div>
     <div class="row" id="optsRow"></div>
     ${dm ? '<p class="err" role="alert" style="margin:0">' + esc(dm) + '</p>' : pool.length < 10 ? '<p style="margin:0;color:var(--half)" role="status">Je mix bevat maar ' + pool.length + ' moleculen, vragen zullen snel herhalen. Zet een extra klasse aan of vink "niveaus mengen" aan.</p>' : ''}
     <div class="row"><button class="p" id="start" ${pool.length ? '' : 'disabled aria-disabled="true"'} style="min-width:160px;font-size:18px">Start oefening</button><span class="mute" id="startWhy"></span></div>
@@ -397,8 +397,9 @@ function renderQuestion(main, sess, q) {
     ['chk', 'hintBtn', 'idk', 'skip', 'clr'].forEach(id => { const b = $('#' + id); if (b) b.hidden = true; });
     const nx = $('#next'); nx.hidden = false;
     if (sess.n && sess.i >= sess.n && !sess.deferred.length) nx.textContent = 'Naar het overzicht →';
-    if (!again) setTimeout(() => nx.focus(), 0);
+    if (!again) setTimeout(() => { nx.focus({ preventScroll: true }); if (G.matchMedia && G.matchMedia('(max-width:820px)').matches) { nx.scrollIntoView({ block: 'start', behavior: 'smooth' }); } else nx.focus(); }, 0);
     if (input) input.readOnly = true;
+    const keys = $('.keys', main); if (keys) keys.style.display = 'none';
     $$('.choice button', main).forEach((b, i) => { b.disabled = true; if (i === q.answer) b.classList.add('right'); if (r.keuze === i && i !== q.answer) b.classList.add('wrong'); });
     const nb = $('#numBtn');
     if (nb) {

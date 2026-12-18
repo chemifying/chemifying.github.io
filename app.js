@@ -542,4 +542,22 @@ A.findLex = function (g) {
 };
 A.lexRecord = r => { const g = A.lexGraph(r); return { atomen: g.atoms.map(a => [a.el, 0, 0, a.charge]), bindingen: g.bonds.map(b => [b.a, b.b, b.o]) }; };
 A.lexByName = function (v) { if (!A.LEXI) return null; return A.LEXI[Chem.deacc(Chem.basicNorm(v))] || A.LEXI[Chem.loose(Chem.basicNorm(v))] || null; };
+/*TYPEN*/
+/* gsm: tijdens het typen blijft de structuur zichtbaar boven het toetsenbord */
+(function () {
+  const coarse = () => !!(G.matchMedia && G.matchMedia('(pointer:coarse)').matches);
+  document.addEventListener('focusin', e => {
+    const t = e.target;
+    if (!coarse() || !t || !t.matches || !t.matches('main input[type=text], main input:not([type])')) return;
+    document.body.classList.add('typing');
+    const scope = t.closest('.q') || t.closest('#rxQ') || t.closest('#fysQ');
+    const mb = scope && scope.querySelector('.molbox');
+    setTimeout(() => {
+      if (mb) { const top = mb.getBoundingClientRect().top + G.scrollY - 8; G.scrollTo({ top, behavior: 'smooth' }); }
+      else t.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 350);
+  });
+  document.addEventListener('focusout', e => { if (e.target && e.target.matches && e.target.matches('input')) setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('main input')) document.body.classList.remove('typing'); }, 100); });
+})();
+/*/TYPEN*/
 })(window);

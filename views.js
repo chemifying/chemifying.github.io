@@ -129,7 +129,7 @@ V.tekenblad = function (main) {
   function live() {
     const g = ed.getGraph(); A.tekenGraph = g;
     const box = $('#live');
-    if (!g.atoms.length) { box.innerHTML = '<p class="mute" style="margin:0">Begin te tekenen: klik in het vlak voor een C-atoom, sleep vanaf een atoom voor een binding. Sneltoetsen: C, O, N, S, 1/2/3 (bindingen), R (ring), B (benzeen), Delete.</p>'; return; }
+    if (!g.atoms.length) { box.innerHTML = '<p class="mute" style="margin:0">' + (matchMedia('(pointer:coarse)').matches ? 'Begin te tekenen: tik in het vlak voor een C-atoom, sleep vanaf een atoom voor een binding. Kies bovenaan eerst de soort (Atomen, Bindingen, Ringen, Groepen) en dan het gereedschap.' : 'Begin te tekenen: klik in het vlak voor een C-atoom, sleep vanaf een atoom voor een binding. Sneltoetsen: C, O, N, S, 1/2/3 (bindingen), R (ring), B (benzeen), Delete.') + '</p>'; return; }
     const vp = Chem.valenceProblems(g);
     const p = Chem.prepare(g);
     const gr = Chem.groups(p);

@@ -57,6 +57,7 @@ const TOOLGROUPS = [
   ['Lading', [['plus', '+', 'Positieve lading'], ['minus', '−', 'Negatieve lading'], ['Na', 'Na⁺', 'Natriumion'], ['K', 'K⁺', 'Kaliumion']]]
 ];
 
+const TOUCH = () => !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
 function create(root, opts) {
   opts = opts || {};
   let st = { atoms: [], bonds: [] }; // atoms: {el,x,y,charge,num}
@@ -78,13 +79,20 @@ function create(root, opts) {
   const svg = canvas.querySelector('svg');
   const info = canvas.querySelector('.info');
 
+  let cat = null; // gekozen categorie op een smal scherm
   function renderTools() {
-    toolsEl.innerHTML = TOOLGROUPS.map(([g, list]) => `<div class="tg"><span class="lbl">${g}</span>${list.map(([id, l, tip]) => {
+    const curCat = cat || (TOOLGROUPS.find(([g, list]) => list.some(t => t[0] === tool)) || TOOLGROUPS[1])[0];
+    toolsEl.innerHTML = `<div class="tcat" role="group" aria-label="Soort gereedschap">${TOOLGROUPS.map(([g]) => `<button type="button" data-cat="${g}" aria-pressed="${g === curCat}">${g}</button>`).join('')}</div>` +
+      TOOLGROUPS.map(([g, list]) => `<div class="tg${g === curCat ? '' : ' off'}"><span class="lbl">${g}</span>${list.map(([id, l, tip]) => {
       const dis = disabled[id];
       return `<button type="button" data-t="${id}" aria-pressed="${tool === id}" title="${Chem.esc(dis ? dis : tip)}" aria-label="${Chem.esc(/[A-Za-z]/.test(l) && !new RegExp('(^|[^A-Za-z])' + l.replace(/[^A-Za-z]/g, '') + '([^a-z]|$)').test(tip) ? l + ': ' + tip : tip)}"${dis ? ' disabled' : ''}>${l}</button>`;
     }).join('')}</div>`).join('');
   }
-  toolsEl.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b || b.disabled) return; setTool(b.dataset.t); });
+  toolsEl.addEventListener('click', e => {
+    const c = e.target.closest('button[data-cat]');
+    if (c) { cat = c.dataset.cat; renderTools(); const f = toolsEl.querySelector('.tg:not(.off) button:not([disabled])'); if (f && f.offsetParent) f.focus(); return; }
+    const b = e.target.closest('button[data-t]'); if (!b || b.disabled) return; setTool(b.dataset.t);
+  });
   function setTool(t) { if (disabled[t]) return; tool = t; renderTools(); draw(); }
 
   /* ---------- toestand ---------- */
@@ -555,7 +563,7 @@ function create(root, opts) {
     svg.innerHTML = out.join('');
     if (!(drag && tool === 'chain')) {
       const vp = bad.size ? [...bad].map(i => st.atoms[i].el + ' heeft hier ' + sums[i] + ' bindingen').join(' · ') : '';
-      info.textContent = vp || (st.atoms.length ? '' : 'Klik of sleep om te tekenen. Sleep met de keten om een zigzag te tekenen.');
+      info.textContent = vp || (st.atoms.length ? '' : (TOUCH() ? 'Tik of sleep met je vinger om te tekenen. Sleep met de keten voor een zigzag. Zoomen doe je met + en −.' : 'Klik of sleep om te tekenen. Sleep met de keten om een zigzag te tekenen.'));
       info.style.color = vp ? '#d32f2f' : '#555';
     }
   }
