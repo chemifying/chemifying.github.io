@@ -43,6 +43,11 @@ V.oefenen = function (main) {
     <div class="row" id="optsRow"></div>
     ${dm ? '<p class="err" role="alert" style="margin:0">' + esc(dm) + '</p>' : pool.length < 10 ? '<p style="margin:0;color:var(--half)" role="status">Je mix bevat maar ' + pool.length + ' moleculen, vragen zullen snel herhalen. Zet een extra klasse aan of vink "niveaus mengen" aan.</p>' : ''}
     <div class="row"><button class="p" id="start" ${pool.length ? '' : 'disabled aria-disabled="true"'} style="min-width:160px;font-size:18px">Start oefening</button><span class="mute" id="startWhy"></span></div>
+  </div>
+  <h2 style="margin-top:24px">Meer oefenen</h2>
+  <div class="grid2">
+    <a class="card" href="#eigenschappen" style="text-decoration:none;color:inherit;display:block"><b style="font-size:18px">🌡️ Fysische eigenschappen</b><br><span class="mute">Kookpunten, intermoleculaire krachten, oplosbaarheid en zuursterkte: leren en oefenen.</span></a>
+    <a class="card" href="#reacties" style="text-decoration:none;color:inherit;display:block"><b style="font-size:18px">⚗️ Reacties</b><br><span class="mute">Organische reacties uit L1–L9 (product tekenen, meerkeuze) en Chemisch rekenen.</span></a>
   </div>`;
   function opts() {
     const m = A.startMode || 'sn';
