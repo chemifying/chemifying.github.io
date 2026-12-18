@@ -118,14 +118,24 @@ function nieuweTeken() {
 
 /* ---------- meerkeuze ---------- */
 function meerkeuze(root) { kopRij(root, () => meerkeuze(root)); nieuweMc(); }
+/* foute antwoorden aanvullen met producten van ándere reacties op dezelfde uitgangsstof
+   (zelfde stof, ander reagens): zo heeft elke vraag liefst 4 keuzes */
+function altPlus(it) {
+  const uit = new Set(it.r.map(r => r.s)), seen = new Set([it.p.s]), out = [];
+  const add = o => { if (!o || !o.s || seen.has(o.s) || uit.has(o.s)) return; seen.add(o.s); out.push(o); };
+  it.alt.forEach(add);
+  if (out.length < 3) shuffle(DATA.filter(x => x !== it && x.reag !== it.reag && x.p.s !== 'geen' && x.r.some(r => uit.has(r.s)))).forEach(x => { if (out.length < 3) add(x.p); });
+  return out;
+}
 function nieuweMc() {
   const box = $('#rxQ'); if (!box) return;
   const l = pool(); if (!l.length) { box.innerHTML = '<p>Geen reacties in de gekozen lessen.</p>'; return; }
   let q = null;
   for (let t = 0; t < 30 && !q; t++) {
     const it = pick(l), soort = Math.random();
-    if (soort < 0.55 && it.alt.length) {
-      const opt = shuffle([it.p].concat(it.alt.slice(0, 3)));
+    const alts = altPlus(it);
+    if (soort < 0.55 && alts.length >= 2) {
+      const opt = shuffle([it.p].concat(alts.slice(0, 3)));
       q = { it, vraag: 'Wat is het hoofdproduct?', opt: opt.map(o => ({ html: (o.s === 'geen' ? '' : '<span class="mb">' + mol(o.s, o.n, 22) + '</span>') + '<span style="flex:1.2">' + esc(o.n) + '</span>', label: o.n })), juist: opt.indexOf(it.p), toon: false };
     } else if (soort < 0.8 && it.p.s !== 'geen') {
       const fam = r => (/LiAlH|NaBH|H₂[ ,]|H₂$|Rh|Raney/.test(r) ? 'red' : /Cr₂O|KMnO|HNO₃ \(|oxid/.test(r) ? 'ox' : r);
