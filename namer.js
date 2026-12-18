@@ -135,7 +135,7 @@ function substName(m, atoms, attach, depth) { for (const t of templates().subst)
    krijgen zelf (recursief) een naam; geheel tussen haakjes, bv. (2-chloorethyl), (1,1-dimethylpropyl). */
 const KMULT = { 2: 'bis', 3: 'tris', 4: 'tetrakis', 5: 'pentakis', 6: 'hexakis' };
 const unwrap = s => '([{'.includes(s[0]) && ')]}'.includes(s[s.length - 1]) ? s.slice(1, -1) : s;
-const wrap = s => s.includes('[') ? '{' + s + '}' : s.includes('(') ? '[' + s + ']' : '(' + s + ')';
+const wrap = s => { const t = s.replace(/(bicyclo|spiro)\[[\d.]+\]/g, ''); return t.includes('[') ? '{' + s + '}' : t.includes('(') ? '[' + s + ']' : '(' + s + ')'; };
 const wrapIf = s => /[\d,]/.test(s) || /[()]/.test(s) || / /.test(s) ? '(' + unwrap(s) + ')' : s;
 function oxyName(r) { // alkyl → alkoxy
   const u = unwrap(r);
@@ -148,6 +148,8 @@ function complexSubst(m, atoms, attach, depth) {
   const inF = new Set(atoms), el = m.el[attach];
   const nbs = i => m.adj[i].filter(j => inF.has(j));
   const sub = (start, from) => { const blocked = new Set([from]); const a = branchAtoms2(m, start, blocked, inF); return [a, substName(m, a, start, depth)]; };
+  { const sysA = ringSystems(m).find(x => x.atoms.has(attach) && x.rings.length > 1);
+    if (sysA) return polySubst(m, sysA, attach, inF, depth); }
   const ringA = m.rings.find(r => r.includes(attach) && r.every(i => inF.has(i)));
   if (ringA && ringA.some(i => m.el[i] !== 'C')) return hetSubst(m, ringA, attach, new Set([...inF].filter(i => !ringA.includes(i))));
   if (ringA && el !== 'C') return null;
@@ -811,8 +813,29 @@ function nameMolecule(m) {
   const isBenz = r => r.length === 6 && r.every(i => m.arom[i] && m.el[i] === 'C');
   const benz = m.rings.filter(isBenz);
   const cyc = m.rings.filter(r => !r.every(i => m.arom[i]));
+  let forcedR = null;
+  { // ringsystemen met meer dan één ring (gefuseerd, overbrugd, spiro): eigen naamgeving
+    const sys = ringSystems(m);
+    const poly = sys.filter(x => x.rings.length > 1);
+    if (poly.length) {
+      if (poly.length > 1) fail('meerdere gefuseerde ringsystemen');
+      const P = poly[0];
+      let onP = false, onElse = false;
+      if (principal) for (const u of units) if (PRIO_MAP[u.cls] === principal) {
+        if (u.c !== null && (P.atoms.has(u.c) || (principal in RINGSUFFIX && m.adj[u.c].some(j => P.atoms.has(j))))) onP = true; else onElse = true;
+      }
+      if (!onElse) return namePoly(m, units, principal, P);
+      // hoofdgroep elders: het ringsysteem wordt een voorvoegsel (zie complexSubst / polySubst)
+      const u0 = units.find(u => PRIO_MAP[u.cls] === principal && !(u.c !== null && (P.atoms.has(u.c) || (principal in RINGSUFFIX && m.adj[u.c].some(j => P.atoms.has(j))))));
+      const R = m.rings.find(x => !x.some(a => P.atoms.has(a)) && (x.includes(u0.c) || (principal in RINGSUFFIX && m.adj[u0.c].some(j => x.includes(j)))));
+      if (!R) { forcedR = nameChainCore(m, units, principal); forcedR.kind = 'keten'; }
+      else if (R.some(i => m.el[i] !== 'C')) return nameHetero(m, units, principal, R);
+      else if (R.length === 6 && R.every(i => m.arom[i])) { forcedR = nameBenzene(m, R); forcedR.kind = 'benzeen'; }
+      else { forcedR = nameRing(m, units, principal, R); forcedR.kind = 'ring'; }
+    }
+  }
   const hetR = m.rings.filter(r => r.some(i => m.el[i] !== 'C'));
-  if (hetR.length) {
+  if (hetR.length && !forcedR) {
     const cnt = new Map(); m.rings.forEach(rg => rg.forEach(a => cnt.set(a, (cnt.get(a) || 0) + 1)));
     if ([...cnt.values()].some(v => v > 1)) fail('gefuseerde ringen');
     units = units.map(u => u.cls === 'amide' && u.atoms.some(a => m.ringAtom.has(a) && m.el[a] !== 'C') ? { cls: 'keton', c: u.c, atoms: [u.atoms[0]] } : u);
@@ -833,9 +856,10 @@ function nameMolecule(m) {
   }
   const cyc2 = cyc.filter(r => !hetR.includes(r));
   cyc.length = 0; cyc2.forEach(r => cyc.push(r));
-  if (m.rings.length > benz.length + cyc.length + hetR.length) fail('ring');
-  let r;
-  if (benz.length + cyc.length > 1) {
+  if (!forcedR && m.rings.length > benz.length + cyc.length + hetR.length) fail('ring');
+  let r = forcedR;
+  if (r) { /* al benoemd: ringsysteem is voorvoegsel */ }
+  else if (benz.length + cyc.length > 1) {
     /* meerdere losse (niet-gefuseerde) ringen: de ring of keten met de hoofdgroep is de stam, de andere ringen worden voorvoegsels (fenyl-, cyclohexyl-, …) */
     const cnt = new Map(); m.rings.forEach(rg => rg.forEach(a => cnt.set(a, (cnt.get(a) || 0) + 1)));
     if ([...cnt.values()].some(v => v > 1)) fail('gefuseerde ringen');
@@ -1033,6 +1057,160 @@ function nameHetero(m, units, principal, ring) {
   const r = { order: f.order, loc: f.loc, pl: f.pl, enes: [], ynes: [], pre: f.pre, prefs, ring: true, n: ring.length, het: hk, reasons: [], principal, pu: pu.map(p => p.u) };
   return { voorkeur, aanvaard: aanv, triviaal: [], radicofunctioneel: [], hoofdgroep: principal, stereo: null, r, units, prefixen: f.pre.map(p => p[1]), kind: 'heteroring', mol: m };
 }
+/* ---------- ringsystemen: naftaleen/antraceen/fenantreen (vaste nummering), bicyclo[x.y.z] en spiro[x.y] ---------- */
+function ringSystems(m) {
+  const out = [];
+  for (const r of m.rings) {
+    const hit = out.filter(x => r.some(a => x.atoms.has(a)));
+    const nw = { rings: [r], atoms: new Set(r) };
+    hit.forEach(x => { x.rings.forEach(q => nw.rings.push(q)); x.atoms.forEach(a => nw.atoms.add(a)); out.splice(out.indexOf(x), 1); });
+    out.push(nw);
+  }
+  return out;
+}
+const FUSED = {
+  naftaleen: { lab: ['1', '2', '3', '4', '4a', '5', '6', '7', '8', '8a'], b: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 0], [4, 9]], triv: { alcohol: 'naftol', amine: 'naftylamine', zuur: 'naftoëzuur' }, yl: 'naftyl' },
+  antraceen: { lab: ['1', '2', '3', '4', '4a', '10', '10a', '5', '6', '7', '8', '8a', '9', '9a'], b: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 13], [13, 0], [4, 5], [5, 6], [6, 11], [11, 12], [12, 13], [6, 7], [7, 8], [8, 9], [9, 10], [10, 11]], triv: {}, yl: 'antryl' },
+  fenantreen: { lab: ['1', '2', '3', '4', '4a', '4b', '5', '6', '7', '8', '8a', '9', '10', '10a'], b: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 13], [13, 0], [4, 5], [5, 10], [10, 11], [11, 12], [12, 13], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10]], triv: {}, yl: 'fenantryl' }
+};
+const labNum = l => parseFloat(l) + (/[a-z]$/.test(l) ? 0.5 : 0) + (/b$/.test(l) ? 0.1 : 0);
+function fusedMaps(m, P, tpl) {
+  const A = [...P.atoms]; if (A.length !== tpl.lab.length) return [];
+  const tadj = tpl.lab.map(() => []); tpl.b.forEach(([x, y]) => { tadj[x].push(y); tadj[y].push(x); });
+  const inP = i => P.atoms.has(i); const madj = i => m.adj[i].filter(inP);
+  if (tpl.b.length !== P.rings.reduce((s, r) => s, 0) && false) return [];
+  const res = []; const map = new Array(tpl.lab.length).fill(-1), used = new Set();
+  (function go(k) {
+    if (k === tpl.lab.length) { res.push(map.slice()); return; }
+    for (const a of A) {
+      if (used.has(a) || madj(a).length !== tadj[k].length) continue;
+      if (tadj[k].some(t => t < k && !m.adj[a].includes(map[t]))) continue;
+      map[k] = a; used.add(a); go(k + 1); used.delete(a); map[k] = -1;
+    }
+  })(0);
+  return res;
+}
+function polyNumberings(m, P) {
+  const A = [...P.atoms];
+  if (A.some(i => m.el[i] !== 'C')) fail('heteroatoom in gefuseerde ring');
+  const inP = i => P.atoms.has(i);
+  const conj = A.every(i => m.adj[i].some(j => inP(j) && (bo(m, i, j) === 2 || bo(m, i, j) === 1.5)));
+  if (conj) {
+    for (const [name, tpl] of Object.entries(FUSED)) { const maps = fusedMaps(m, P, tpl); if (maps.length) return { kind: 'fused', name, tpl, nums: maps.map(mp => ({ order: mp, lab: tpl.lab })) }; }
+    fail('gefuseerd aromatisch systeem buiten de lijst');
+  }
+  if (A.some(i => m.adj[i].some(j => inP(j) && bo(m, i, j) === 1.5))) fail('gedeeltelijk aromatisch ringsysteem');
+  if (P.rings.length !== 2) fail('meer dan twee ringen in één ringsysteem');
+  const [r1, r2] = P.rings, shared = r1.filter(a => r2.includes(a));
+  const nums = [];
+  if (shared.length === 1) { // spiro
+    const sp = shared[0];
+    const sm = r1.length <= r2.length ? r1 : r2, lg = sm === r1 ? r2 : r1;
+    const walk = (ring, start, d) => { const n = ring.length, s0 = ring.indexOf(start); return Array.from({ length: n - 1 }, (_, k) => ring[((s0 + d * (k + 1)) % n + n) % n]); };
+    const smalls = r1.length === r2.length ? [r1, r2] : [sm];
+    for (const S of smalls) { const L = S === r1 ? r2 : r1; for (const d1 of [1, -1]) for (const d2 of [1, -1]) { const order = walk(S, sp, d1).concat([sp], walk(L, sp, d2)); nums.push({ order, lab: order.map((_, k) => String(k + 1)) }); } }
+    return { kind: 'spiro', x: sm.length - 1, y: lg.length - 1, nums };
+  }
+  // bicyclo: twee bruggenhoofden, drie bruggen
+  const deg = a => m.adj[a].filter(inP).length;
+  const bh = A.filter(a => deg(a) === 3);
+  if (bh.length !== 2) fail('ringsysteem te complex');
+  const [h1, h2] = bh;
+  const bridges = [];
+  for (const s of m.adj[h1].filter(inP)) { if (s === h2) { bridges.push([]); continue; } const path = [s]; let prev = h1, cur = s; while (cur !== h2) { const nx = m.adj[cur].filter(inP).find(j => j !== prev); prev = cur; cur = nx; if (cur !== h2) path.push(cur); if (path.length > 60) fail('ringsysteem te complex'); } bridges.push(path); }
+  if (bridges.length !== 3) fail('ringsysteem te complex');
+  const sizes = bridges.map(b => b.length).sort((a, b) => b - a);
+  const perms = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].filter(p => p.every((bi, k) => bridges[bi].length === sizes[k]));
+  for (const [main, start] of [[h1, h2], [h2, h1]]) for (const p of perms) {
+    const fromMain = b => (b.length && m.adj[main].includes(b[0])) ? b.slice() : b.slice().reverse();
+    const B0 = fromMain(bridges[p[0]]), B1 = fromMain(bridges[p[1]]).reverse(), B2 = fromMain(bridges[p[2]]);
+    const order = [main].concat(B0, [start], B1, B2);
+    nums.push({ order, lab: order.map((_, k) => String(k + 1)) });
+  }
+  return { kind: 'bicyclo', sizes, nums };
+}
+/* ringsysteem als zijgroep: (naftalen-2-yl), (bicyclo[2.2.1]heptan-2-yl) */
+function polySubst(m, P, at0, inF, depth) {
+  const info = polyNumberings(m, P);
+  const subs = [];
+  for (const x of P.atoms) for (const j of m.adj[x]) {
+    if (P.atoms.has(j) || !inF.has(j)) continue;
+    if (bo(m, x, j) !== 1) { if (m.el[j] === 'O' && bo(m, x, j) === 2 && info.kind !== 'fused') { subs.push([x, 'oxo']); continue; } return null; }
+    const a = branchAtoms2(m, j, P.atoms, inF); const nm = substName(m, a, j, depth); if (!nm) return null; subs.push([x, nm]);
+  }
+  const F = info.nums.map(nu => { const pos = new Map(nu.order.map((a, k) => [a, k])); const L = a => labNum(nu.lab[pos.get(a)]);
+    const en = [], yn = []; if (info.kind !== 'fused') for (let k = 0; k < nu.order.length; k++) for (let q = k + 1; q < nu.order.length; q++) { const b = bo(m, nu.order[k], nu.order[q]); if (b === 2 || b === 3) (b === 2 ? en : yn).push(k + 1); }
+    return { nu, pos, at: L(at0), atl: nu.lab[pos.get(at0)], un: numSort(en.concat(yn)), en: numSort(en), yn: numSort(yn), pre: subs.map(([x, nm]) => [nu.lab[pos.get(x)], nm, L(x)]) }; });
+  F.sort((a, b) => a.at - b.at || lower(a.un, b.un) || lower(a.pre.map(p => p[2]), b.pre.map(p => p[2])));
+  const f = F[0], n = P.atoms.size;
+  let base;
+  if (info.kind === 'fused') base = info.name.replace(/een$/, 'en');
+  else {
+    const head = info.kind === 'spiro' ? 'spiro[' + info.x + '.' + info.y + ']' : 'bicyclo[' + info.sizes.join('.') + ']';
+    if (!ROOT[n]) return null;
+    if (!f.un.length) base = head + ROOT[n] + 'an';
+    else { const part = (ls, w) => ls.length ? ls.join(',') + '-' + (ls.length > 1 ? mult(ls.length) : '') + w : ''; const a = (f.en.length > 1 || f.yn.length > 1) ? 'a' : ''; const en = part(f.en, 'en'), yn = part(f.yn, 'yn'); base = head + ROOT[n] + a + '-' + (en && yn ? en + '-' + yn : en || yn); }
+  }
+  const pre = subs.length ? joinPrefixes(f.pre.map(p => [/^\d+$/.test(p[0]) ? +p[0] : p[0], p[1]])) : '';
+  return wrap(attach(pre, base) + '-' + f.atl + '-yl');
+}
+function namePoly(m, units, principal, P) {
+  const info = polyNumberings(m, P);
+  const inP = i => P.atoms.has(i);
+  const pu = [], attached = new Set();
+  if (principal) for (const u of units) if (PRIO_MAP[u.cls] === principal) {
+    if (inP(u.c) && ['alcohol', 'keton', 'thiol', 'amine'].includes(principal)) pu.push({ u, at: u.c, mode: 'in' });
+    else if (principal in RINGSUFFIX && m.adj[u.c].some(inP)) { pu.push({ u, at: m.adj[u.c].find(inP), mode: 'op' }); attached.add(u.c); u.atoms.forEach(a => attached.add(a)); }
+    else fail('hoofdgroep niet op ring');
+  }
+  if (principal === 'keton' && info.kind === 'fused') fail('keton op aromatische ring');
+  const puAtoms = new Set(); pu.forEach(p => p.u.atoms.forEach(a => puAtoms.add(a)));
+  const prefs = [];
+  for (const x of P.atoms) for (const j of m.adj[x]) {
+    if (inP(j) || puAtoms.has(j) || attached.has(j)) continue;
+    const [nm, atoms] = nameBranch(m, j, x, P.atoms);
+    prefs.push([x, nm, atoms]);
+  }
+  const ev = nu => {
+    const pos = new Map(nu.order.map((a, k) => [a, k])), L = a => labNum(nu.lab[pos.get(a)]);
+    const en = [], yn = [];
+    if (info.kind !== 'fused') for (let k = 0; k < nu.order.length; k++) for (let q = k + 1; q < nu.order.length; q++) { const b = bo(m, nu.order[k], nu.order[q]); if (b === 2 || b === 3) (b === 2 ? en : yn).push(k + 1); }
+    return { nu, pos, pl: numSort(pu.map(p => L(p.at))), un: numSort(en.concat(yn)), en: numSort(en), yn: numSort(yn), pre: prefs.map(([x, nm]) => [nu.lab[pos.get(x)], nm, L(x)]) };
+  };
+  const alphaL = f => f.pre.slice().sort((p, q) => cmpStr(alphaKey(p[1]), alphaKey(q[1])) || p[2] - q[2]).map(p => p[2]);
+  const F = info.nums.map(ev).sort((a, b) => lower(a.pl, b.pl) || lower(a.un, b.un) || lower(a.en, b.en) || lower(a.pre.map(p => p[2]), b.pre.map(p => p[2])) || lower(alphaL(a), alphaL(b)));
+  const f = F[0];
+  const n = P.atoms.size;
+  let parent, base;
+  if (info.kind === 'fused') { parent = info.name; base = info.name.replace(/een$/, 'en'); }
+  else {
+    const head = info.kind === 'spiro' ? 'spiro[' + info.x + '.' + info.y + ']' : 'bicyclo[' + info.sizes.join('.') + ']';
+    if (!ROOT[n]) fail('stam');
+    if (!f.un.length) { parent = head + ROOT[n] + 'aan'; base = head + ROOT[n] + 'an'; }
+    else {
+      const part = (ls, w) => ls.length ? ls.join(',') + '-' + (ls.length > 1 ? mult(ls.length) : '') + w : '';
+      const a = (f.en.length > 1 || f.yn.length > 1) ? 'a' : '';
+      const en = part(f.en, 'een'), yn = part(f.yn, 'yn');
+      parent = head + ROOT[n] + a + '-' + (en && yn ? en.replace(/een$/, 'en') + '-' + yn : en || yn);
+      base = parent.replace(/een$/, 'en');
+    }
+  }
+  const pre = joinPrefixes(f.pre.map(p => [/^\d+$/.test(p[0]) ? +p[0] : p[0], p[1]]));
+  let name;
+  if (pu.length) {
+    const word = pu[0].mode === 'op' ? RINGSUFFIX[principal] : SUFFIX[principal];
+    const mm = pu.length > 1 ? mult(pu.length) : '';
+    const sufw = mm + word;
+    const stem = /^[aeiouy]/.test(sufw) ? base : parent;
+    const locs = pu.map(p => f.nu.lab[f.pos.get(p.at)]).sort((a, b) => labNum(a) - labNum(b));
+    name = attach(pre, stem) + '-' + locs.join(',') + '-' + sufw;
+  } else name = attach(pre, parent);
+  const aanv = [];
+  if (info.kind === 'fused' && pu.length === 1 && !prefs.length && FUSED[info.name].triv[principal] && pu[0].mode === (principal === 'zuur' ? 'op' : 'in')) aanv.push(f.nu.lab[f.pos.get(pu[0].at)] + '-' + FUSED[info.name].triv[principal]);
+  if (info.kind === 'bicyclo' && !pu.length && !prefs.length && !f.un.length && info.sizes.join() === '4,4,0') aanv.push('decahydronaftaleen');
+  const r = { order: f.nu.order, loc: new Map(f.nu.order.map((a, k) => [a, labNum(f.nu.lab[k])])), pl: f.pl, enes: f.en, ynes: f.yn, pre: f.pre.map(p => [p[2], p[1]]), prefs, ring: true, n, poly: info, reasons: [], principal, pu: pu.map(p => p.u) };
+  return { voorkeur: name, aanvaard: aanv, triviaal: [], radicofunctioneel: [], hoofdgroep: principal, stereo: null, r, units, prefixen: f.pre.map(p => p[1]), kind: 'polycyclus', mol: m };
+}
 function nameSecAmine(m, units, am2) {
   if (am2.length > 1 || units.filter(u => u.cls === 'amine' || u.cls === 'amine2').length > 1) return nameMultiAmine(m, units, am2);
   if (units.some(u => PRIO_MAP[u.cls] && u.cls !== 'amine2')) fail('sec amine met andere hoofdgroep');
@@ -1132,7 +1310,8 @@ function oddGroups(m) {
     const dbs = m.adj[i].filter(j => bo(m, i, j) === 2);
     if (dbs.length >= 2 && dbs.some(j => el(j) !== 'C')) out.push('twee dubbele bindingen op hetzelfde C (cumuleen met heteroatoom)');
     // enol: OH/NH2/SH op een C=C
-    if (dbs.some(j => el(j) === 'C') && m.adj[i].some(j => bo(m, i, j) === 1 && ['O', 'N', 'S'].includes(el(j)) && m.H[j] > 0 && !(el(j) === 'N' && m.chg[j]))) out.push('een OH-, NH₂- of SH-groep op een C=C (enol: niet stabiel)');
+    const arring = m.rings.some(r => r.includes(i) && r.every(a => m.adj[a].some(j => m.ringAtom.has(j) && (bo(m, a, j) === 2 || bo(m, a, j) === 1.5))));
+    if (!arring && dbs.some(j => el(j) === 'C') && m.adj[i].some(j => bo(m, i, j) === 1 && ['O', 'N', 'S'].includes(el(j)) && m.H[j] > 0 && !(el(j) === 'N' && m.chg[j]))) out.push('een OH-, NH₂- of SH-groep op een C=C (enol: niet stabiel)');
     // twee OH op hetzelfde C
     if (m.adj[i].filter(j => el(j) === 'O' && m.H[j] === 1 && bo(m, i, j) === 1).length >= 2) out.push('twee OH-groepen op hetzelfde C (niet stabiel)');
   }
@@ -1148,6 +1327,12 @@ function uitleg(res) {
   const tags = new Set((res.units || []).map(u => u.cls));
   const dem = uniqList(prefs).filter(p => DEMOTED.has(p));
   if (kind === 'zout') return ['Stap 1: Het is een zout: metaalion + organisch anion.', 'Stap 2: Benoem eerst de neutrale stof (zuur, alcohol of thiol) en vervang de uitgang: -zuur → -oaat, -ol → -olaat (of alkoxide), -thiol → -thiolaat.', 'Stap 3: Zet de naam van het metaal ervoor, in één woord.', 'Naam: ' + res.voorkeur + '.'];
+  if (kind === 'polycyclus') { const P = r.poly; const st3 = [];
+    if (P.kind === 'fused') st3.push('Stap 1: Gefuseerde aromatische ringen: de stam is ' + P.name + ' (behouden naam). De nummering ligt vast (1, 2, 3, 4, 4a, …); kies de ligging die de laagste nummers geeft.');
+    else if (P.kind === 'spiro') st3.push('Stap 1: Twee ringen delen één C-atoom (spiroverbinding): spiro[' + P.x + '.' + P.y + '] = aantal C in elke ring buiten het spiro-atoom, kleinste eerst; stam naar het totaal aantal C.', 'Stap 2: Nummer in de kleinste ring, beginnend naast het spiro-atoom, dan het spiro-atoom, dan de grote ring.');
+    else st3.push('Stap 1: Twee ringen delen twee of meer C-atomen (bicyclisch): bicyclo[' + P.sizes.join('.') + '] = aantal C in elke brug tussen de twee bruggenhoofden, grootste eerst; stam naar het totaal aantal C.', 'Stap 2: Nummer vanaf een bruggenhoofd langs de grootste brug, dan de middelste brug terug, dan de kleinste brug.');
+    if (h) st3.push('De hoofdgroep (' + (KLASSE_NAAM[h] || h) + ') krijgt het laagst mogelijke nummer en wordt achtervoegsel.'); if (prefs.length) st3.push('Voorvoegsels alfabetisch met hun plaatsnummer.');
+    st3.push('Let op: dit valt buiten het stappenplan van de cursus; dit is de IUPAC-naam.'); st3.push('Naam: ' + res.voorkeur + '.'); return st3; }
   if (kind === 'heteroring') { const hk = r.het; const st2 = ['Stap 1: De ring bevat een ' + ({ O: 'O', S: 'S', N: 'N' }[hk.el]) + '-atoom: een heteroring. De stamnaam is ' + hk.name + (hk.arom ? ' (aromatische ring met een behouden naam)' : ' (Hantzsch-Widman: ' + ({ O: 'oxa', S: 'thia', N: 'aza' }[hk.el]) + ' + ringgrootte ' + hk.n + ')') + '.', 'Stap 2: Nummer vanaf het heteroatoom (= 1), in de richting die de hoofdgroep en daarna de voorvoegsels de laagste nummers geeft.'];
     if (h) st2.push('Stap 3: De hoofdgroep (' + (KLASSE_NAAM[h] || h) + ') wordt achtervoegsel.'); if (prefs.length) st2.push('Stap ' + (h ? 4 : 3) + ': Voorvoegsels alfabetisch met hun plaatsnummer.');
     st2.push('Let op: heteroringen zitten niet in het stappenplan van de cursus; dit is de IUPAC-naam.'); st2.push('Naam: ' + res.voorkeur + '.'); return st2; }
@@ -1214,6 +1399,12 @@ const REDEN = {
   'heteroring buiten de lijst': 'Deze heteroring heeft geen gangbare naam die de app kent (te groot of ongewoon aromatisch).',
   'heterocyclus': 'De ring bevat een ander atoom dan C (heterocyclus). Die heb je in de cursus enkel met triviale namen gezien (furaan, pyridine, …).',
   'meerdere ringen': 'Er staan meerdere ringen in de molecule. Dat zit niet in het stappenplan van de cursus (enkel naftaleen, antraceen, … met triviale naam).',
+  'heteroatoom in gefuseerde ring': 'Het ringsysteem met gedeelde atomen bevat een O, N of S (bv. indool, chinoline). Die fusienamen vallen buiten wat de app kan benoemen.',
+  'gefuseerd aromatisch systeem buiten de lijst': 'Dit aromatische ringsysteem is geen naftaleen, antraceen of fenantreen; andere fusienamen kent de app niet.',
+  'gedeeltelijk aromatisch ringsysteem': 'Een deel van het ringsysteem is aromatisch en een deel niet (bv. tetraline). Die namen (met hydro-voorvoegsels) vallen buiten wat de app kan benoemen.',
+  'meer dan twee ringen in één ringsysteem': 'Het ringsysteem heeft meer dan twee ringen (tricyclisch of meer, bv. adamantaan). Die namen vallen buiten wat de app kan benoemen.',
+  'ringsysteem te complex': 'Dit ringsysteem is te complex om automatisch te benoemen.',
+  'meerdere gefuseerde ringsystemen': 'Er zitten meerdere ringsystemen met gedeelde atomen in de molecule; dat kan de app niet benoemen.',
   'gefuseerde ringen': 'Twee ringen delen hier atomen (gefuseerde of overbrugde ringen, zoals naftaleen of decaline). Die namen volgen aparte IUPAC-regels (von Baeyer, fusienamen) die buiten de cursus vallen; de app geeft enkel de triviale namen uit de cursus.',
   'hoofdgroepen op verschillende ringen': 'De hoofdgroepen zitten op verschillende ringen. Daarvoor heb je ringverzamelingsnamen nodig (bv. 1,1′-bi(cyclohexyl)), die buiten de cursus vallen.',
   'hoofdgroepen op ring en keten': 'De hoofdgroepen zitten zowel op een ring als op een keten. IUPAC lost dat op met conjunctieve namen, die buiten de cursus vallen.',
@@ -1244,7 +1435,13 @@ C.nameDrawing = function (g, opts) {
   const m = mkMol(p.atoms, p.bonds);
   m.useStereo = opts.stereo !== false;
   const odd = oddGroups(m);
-  if (odd.length && !opts.noChemCheck) return { ok: false, reden: 'Je tekening bevat ' + odd.join(', ') + '. Zo’n groep zit niet in de cursus, dus de app geeft hier geen naam.' };
+  if (odd.length && !opts.noChemCheck) {
+    const unstable = odd.filter(o => /niet stabiel/.test(o)), other = odd.filter(o => !/niet stabiel/.test(o));
+    const reden = unstable.length && !other.length
+      ? 'Je tekening bevat ' + unstable.join(', ') + '. Zo’n stof herschikt zich meteen tot een andere stof (bv. een enol wordt een aldehyde of keton), dus het is geen stof die je kunt benoemen. Teken de stabiele vorm.'
+      : 'Je tekening bevat ' + odd.join(', ') + '. Zulke stoffen bestaan wel, maar hun naamgeving (imines, hydrazines, peroxiden, …) valt buiten de cursus en buiten wat de app kan benoemen.';
+    return { ok: false, reden, code: unstable.length && !other.length ? 'onstabiel' : 'groep buiten de app' };
+  }
   let res; NOTES = new Set();
   try { res = nameMolecule(m); }
   catch (e) {
