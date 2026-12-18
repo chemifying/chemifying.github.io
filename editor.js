@@ -137,9 +137,9 @@ function create(root, opts) {
   const toW = (px, py) => ({ x: (px - view.ox) / view.s, y: (py - view.oy) / view.s });
   const toP = (x, y) => ({ x: x * view.s + view.ox, y: y * view.s + view.oy });
   function evPos(e) { const r = svg.getBoundingClientRect(); return { px: e.clientX - r.left, py: e.clientY - r.top }; }
-  function hitAtom(w, r) { let best = -1, bd = (r || 0.32); st.atoms.forEach((a, i) => { const d = Math.hypot(a.x - w.x, a.y - w.y); if (d < bd) { bd = d; best = i; } }); return best; }
+  function hitAtom(w, r) { let best = -1, bd = (r || (TOUCH() ? Math.min(0.45, Math.max(0.32, 22 / view.s)) : 0.32)); st.atoms.forEach((a, i) => { const d = Math.hypot(a.x - w.x, a.y - w.y); if (d < bd) { bd = d; best = i; } }); return best; }
   function hitBond(w) {
-    let best = -1, bd = 0.2;
+    let best = -1, bd = TOUCH() ? Math.min(0.3, Math.max(0.2, 14 / view.s)) : 0.2;
     st.bonds.forEach((b, k) => {
       const A = st.atoms[b.a], B = st.atoms[b.b];
       const vx = B.x - A.x, vy = B.y - A.y, L2 = vx * vx + vy * vy || 1;

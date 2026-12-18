@@ -265,17 +265,29 @@ C.layout = function (atoms, bonds) {
 /* zelfde als layout, maar zo gedraaid/gespiegeld dat ze het best op de oude tekening past */
 C.tidy = function (atoms, bonds, old) {
   const nw = C.layout(atoms, bonds); if (!nw.length) return nw;
-  const idx = nw.map((_, i) => i).filter(i => old && old[i] && isFinite(old[i].x));
-  if (idx.length < 2) return nw;
-  const co = centroid(idx.map(i => old[i])), cn = centroid(idx.map(i => nw[i]));
-  let best = null;
-  for (const mir of [1, -1]) for (let k = 0; k < 6; k++) {
-    const a = k * 2 * D30, s = Math.sin(a), c = Math.cos(a);
-    let err = 0;
-    idx.forEach(i => { const x = (nw[i].x - cn.x) * mir, y = nw[i].y - cn.y; const X = x * c - y * s + co.x, Y = x * s + y * c + co.y; err += (X - old[i].x) ** 2 + (Y - old[i].y) ** 2; });
-    if (!best || err < best.err - 1e-9) best = { err, mir, s, c };
+  const n = atoms.length, adj = graph(n, bonds), comp = new Array(n).fill(-1);
+  let nc = 0;
+  for (let i = 0; i < n; i++) { if (comp[i] >= 0) continue; const stk = [i]; comp[i] = nc; while (stk.length) { const u = stk.pop(); adj[u].forEach(e => { if (comp[e.j] < 0) { comp[e.j] = nc; stk.push(e.j); } }); } nc++; }
+  const res = nw.map(p => ({ x: p.x, y: p.y }));
+  let any = false;
+  /* elk los stuk apart draaien/spiegelen naar de plek waar het getekend werd */
+  for (let c = 0; c < nc; c++) {
+    const mem = nw.map((_, i) => i).filter(i => comp[i] === c);
+    const idx = mem.filter(i => old && old[i] && isFinite(old[i].x));
+    if (!idx.length) continue;
+    any = true;
+    const co = centroid(idx.map(i => old[i])), cn = centroid(idx.map(i => nw[i]));
+    let best = null;
+    for (const mir of [1, -1]) for (let k = 0; k < 6; k++) {
+      const a = k * 2 * D30, s = Math.sin(a), cs = Math.cos(a);
+      let err = 0;
+      idx.forEach(i => { const x = (nw[i].x - cn.x) * mir, y = nw[i].y - cn.y; const X = x * cs - y * s + co.x, Y = x * s + y * cs + co.y; err += (X - old[i].x) ** 2 + (Y - old[i].y) ** 2; });
+      if (!best || err < best.err - 1e-9) best = { err, mir, s, c: cs };
+      if (idx.length < 2) break;
+    }
+    mem.forEach(i => { const p = nw[i], x = (p.x - cn.x) * best.mir, y = p.y - cn.y; res[i] = { x: x * best.c - y * best.s + co.x, y: x * best.s + y * best.c + co.y }; });
   }
-  const res = nw.map(p => { const x = (p.x - cn.x) * best.mir, y = p.y - cn.y; return { x: x * best.c - y * best.s + co.x, y: x * best.s + y * best.c + co.y }; });
+  if (!any) return nw;
   keepStereo(atoms, bonds, old, res);
   return res;
 };
