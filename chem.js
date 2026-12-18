@@ -613,7 +613,7 @@ C.FOUTTYPES = {
   ring: 'Nummering rond de ring niet de kortste weg',
   vorm: 'Schrijfwijze (komma, streepje, aan elkaar)',
   andere: 'Naam van een andere molecule',
-  onbekend: 'Fout (type niet herkend)'
+  onbekend: 'Niet automatisch te bepalen'
 };
 C.FOUTREGEL = { hoofdketen: 'hoofdketen', nummering: 'nummering', vergeten: 'schrijfwijze', overbodig: 'schrijfwijze', volgorde: 'alfabet', telwoord: 'alfabet',
   uitgang: 'prioriteit', hoofdgroep: 'prioriteit', substituent: 'stappenplan', stereo: 'stereo', omp: 'aromaten', ring: 'aromaten', vorm: 'schrijfwijze', andere: 'stappenplan', onbekend: 'stappenplan' };
