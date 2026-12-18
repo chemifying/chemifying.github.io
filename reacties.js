@@ -46,15 +46,15 @@ function lessen() { return A.S.reacLes || Object.keys(LES); }
 function pool(f) { const l = lessen(); return DATA.filter(it => l.includes(it.les) && (!f || f(it))); }
 
 /* ---------- scherm ---------- */
-const TABS = [['overzicht', 'Overzicht'], ['tekenen', 'Product tekenen'], ['meerkeuze', 'Meerkeuze'], ['rekenen', 'Chemisch rekenen']];
+const TABS = [['overzicht', 'Overzicht'], ['tekenen', 'Product tekenen'], ['meerkeuze', 'Meerkeuze'], ['synthese', 'Synthese en polymeren'], ['rekenen', 'Chemisch rekenen']];
 V.reacties = function (main, arg) {
   const tab = TABS.some(t => t[0] === arg) ? arg : 'overzicht';
-  main.innerHTML = '<h1>Reacties</h1><p>De reacties uit Organische chemie (L1–L9) en rekenoefeningen uit Chemisch rekenen. Leerstof die volgens de slides niet gekend moet zijn, zit er niet in.</p>' +
+  main.innerHTML = '<h1>Reacties</h1><p>De reacties uit Organische chemie (L1–L9), syntheseroutes in twee stappen (L11), polymeren (L10) en rekenoefeningen uit Chemisch rekenen. Leerstof die volgens de slides niet gekend moet zijn, zit er niet in.</p>' +
     '<div class="tabs" role="tablist">' + TABS.map(([k, l]) => '<button role="tab" aria-selected="' + (k === tab) + '" data-t="' + k + '">' + l + '</button>').join('') + '</div><div id="rxBody"><p>Laden…</p></div>';
   $$('[role=tab]', main).forEach(b => { b.onclick = () => { location.hash = '#reacties/' + b.dataset.t; }; });
   const body = $('#rxBody');
   if (tab === 'rekenen') return rekenen(body);
-  load().then(() => { if (!document.body.contains(body)) return; ({ overzicht, tekenen, meerkeuze })[tab](body); })
+  load().then(() => { if (!document.body.contains(body)) return; ({ overzicht, tekenen, meerkeuze, synthese })[tab](body); })
     .catch(e => { body.innerHTML = '<div class="fb bad"><div class="t">De reacties konden niet geladen worden</div><p>' + esc(e.message) + '. Herlaad de pagina.</p></div>'; });
 };
 function lesFilter(root, redo) {
@@ -163,6 +163,87 @@ function nieuweMc() {
     $('#rxNx').onclick = nieuweMc; $('#rxNx').focus();
     score(ok);
   }; });
+}
+
+
+/* ================= Synthese in twee stappen (L11) en polymeren (L10) ================= */
+let ROUTES = null;
+function routes() {
+  if (ROUTES) return ROUTES;
+  const enkel = it => it.p.s !== 'geen' && !it.p.s.includes('.') && !it.p.s.includes('+') && it.r.length === 1 && !it.r[0].s.includes('.');
+  const ok = DATA.filter(enkel), byStart = {};
+  ok.forEach(it => { (byStart[it.r[0].s] = byStart[it.r[0].s] || []).push(it); });
+  const out = [];
+  for (const a of ok) for (const b of (byStart[a.p.s] || [])) {
+    if (b.p.s === a.r[0].s || b.p.s === a.p.s) continue;
+    out.push({ a, b, start: a.r[0], doel: b.p, key: a.reag + ' ‖ ' + b.reag });
+  }
+  ROUTES = out; return out;
+}
+const POLY = [
+  { v: 'Hoe ontstaat polyetheen (PE) uit etheen?', o: ['Polyadditie: de C=C gaat open, niets wordt afgesplitst', 'Polycondensatie: er wordt water afgesplitst', 'Verestering met een dizuur'], u: 'PE en PS ontstaan door polyadditie (initiatie, propagatie, terminatie): de dubbele binding gaat open en er wordt niets afgesplitst.' },
+  { v: 'Uit welke monomeren maak je PET?', o: ['Tereftaalzuur (benzeen-1,4-dicarbonzuur) + glycol (ethaandiol)', 'Hexaandiamine + adipinezuur', 'Etheen + styreen'], u: 'PET is een polyester: polycondensatie van tereftaalzuur en glycol, met afsplitsing van water (of methanol).' },
+  { v: 'Uit welke monomeren maak je nylon?', o: ['Hexaandiamine + adipinezuur (of adipinezuurchloride)', 'Tereftaalzuur + glycol', 'Vinylchloride'], u: 'Nylon is een polyamide: polycondensatie van een diamine en een dizuur (of dizuurchloride), met afsplitsing van H₂O (of HCl).' },
+  { v: 'Wat kenmerkt een polycondensatie?', o: ['Bij elke binding wordt een klein molecule afgesplitst (bv. H₂O, CH₃OH)', 'De monomeren hebben altijd een C=C', 'Er ontstaat geen nieuwe binding'], u: 'Polycondensatie: twee functionele groepen reageren en splitsen een klein molecule af (PET, nylon). Polyadditie: niets wordt afgesplitst (PE, PS).' },
+  { v: 'Polyurethaan (PU) ontstaat via…', o: ['additie, zonder afsplitsing', 'condensatie met afsplitsing van water', 'radicaalsubstitutie'], u: 'PU ontstaat via een additiereactie waarbij niets wordt afgesplitst (cursus L10).' },
+  { v: 'Welk polymeer is een thermoharder?', o: ['Bakeliet', 'PE', 'PET'], u: 'Thermoharders (bakeliet, PU) worden bij verwarmen niet meer zacht. Thermoplasten (PE, PP, PET, PVC) wel. Elastomeren: rubber, siliconen.' },
+  { v: 'Welk polymeer is een thermoplast?', o: ['PVC', 'Bakeliet', 'Gevulkaniseerd rubber'], u: 'Thermoplasten (PE, PP, PET, PVC) worden zacht bij verwarmen en kun je opnieuw vormen.' },
+  { v: 'Wat gebeurt er bij vulkanisatie van rubber?', o: ['Zwavelbruggen verbinden de ketens', 'De ketens worden korter gemaakt', 'Er wordt chloor ingebouwd'], u: 'Bij vulkanisatie maakt zwavel (S) bruggen tussen de rubberketens: het rubber wordt sterker en elastischer.' },
+  { v: 'Welke recyclagecode hoort bij PET?', o: ['1', '2', '5'], u: 'Recyclagecodes: 1 PET, 2 HDPE, 3 PVC, 5 PP, 6 PS, 7 PLA (en andere).' },
+  { v: 'Welke recyclagecode hoort bij PP?', o: ['5', '3', '6'], u: 'Recyclagecodes: 1 PET, 2 HDPE, 3 PVC, 5 PP, 6 PS, 7 PLA.' },
+  { v: 'Wat betekent isotactisch?', o: ['Alle zijgroepen staan aan dezelfde kant van de keten', 'De zijgroepen wisselen regelmatig af', 'De zijgroepen staan willekeurig'], u: 'Isotactisch: alle zijgroepen aan één kant. Syndiotactisch: regelmatig afwisselend. Atactisch: willekeurig.' },
+  { v: 'Welk polymeer is halfsynthetisch?', o: ['Celluloseacetaat', 'Cellulose', 'PE'], u: 'Natuurlijk: cellulose, rubber. Halfsynthetisch: chemisch aangepast natuurlijk polymeer (celluloseacetaat, viscose). Volledig synthetisch: bakeliet, PE, …' },
+  { v: 'Wie maakte in 1909 bakeliet, het eerste volledig synthetische polymeer?', o: ['Baekeland', 'Hückel', 'Markovnikov'], u: 'Leo Baekeland maakte bakeliet in 1909.' },
+  { v: 'Welk monomeer gebruik je voor polystyreen (PS)?', o: ['Styreen (vinylbenzeen)', 'Etheen', 'Vinylchloride'], u: 'PS ontstaat door polyadditie van styreen (vinylbenzeen).' },
+  { v: 'In welke grootteorde ligt de molaire massa van een polymeer volgens de cursus?', o: ['50 000 – 500 000 u', '500 – 5 000 u', '5 – 50 u'], u: 'Polymeren hebben een molaire massa van ongeveer 50 000 tot 500 000 u.' }
+];
+function synthese(root) { kopRij(root, () => synthese(root)); nieuweSyn(); }
+function nieuweSyn() {
+  const box = $('#rxQ'); if (!box) return;
+  const l = lessen(), R = routes().filter(x => l.includes(x.a.les) && l.includes(x.b.les));
+  if (Math.random() < 0.25 || !R.length) {
+    const q = pick(POLY), opt = shuffle(q.o.map((t, i) => ({ t, i })));
+    box.innerHTML = '<p class="mute" style="margin-bottom:4px">L10 polymeren</p><h2 style="font-size:20px">' + esc(q.v) + '</h2><div class="choice">' + opt.map((o, i) => '<button type="button" data-c="' + o.i + '"><span class="k">' + (i + 1) + '</span><span>' + esc(o.t) + '</span></button>').join('') + '</div><div id="rxFb"></div>';
+    $$('.choice button', box).forEach(b => { b.onclick = () => {
+      const ok = +b.dataset.c === 0;
+      $$('.choice button', box).forEach(x => { x.disabled = true; if (+x.dataset.c === 0) x.classList.add('right'); else if (x === b) x.classList.add('wrong'); });
+      synFb(ok, ok ? 'Juist!' : 'Niet juist. Het antwoord is: ' + q.o[0] + '.', '<p>' + esc(q.u) + '</p>');
+    }; });
+    return;
+  }
+  let q = null;
+  for (let t = 0; t < 40 && !q; t++) {
+    const r = pick(R);
+    const geldig = new Set(R.filter(x => x.start.s === r.start.s && x.doel.s === r.doel.s).map(x => x.key));
+    const fout = [];
+    const add = (k1, k2) => { const k = k1 + ' ‖ ' + k2; if (!geldig.has(k) && !fout.some(f => f.key === k) && k1 !== k2) fout.push({ key: k, s1: k1, s2: k2 }); };
+    add(r.b.reag, r.a.reag); // omgekeerde volgorde
+    shuffle(R.filter(x => x.start.s === r.start.s && x.doel.s !== r.doel.s)).forEach(x => add(x.a.reag, x.b.reag));
+    shuffle(R.filter(x => x.a.reag === r.a.reag && x.b.reag !== r.b.reag)).forEach(x => add(r.a.reag, x.b.reag));
+    shuffle(R.filter(x => x.b.reag === r.b.reag && x.a.reag !== r.a.reag)).forEach(x => add(x.a.reag, r.b.reag));
+    if (fout.length < 3) continue;
+    const opt = shuffle([{ key: r.key, s1: r.a.reag, s2: r.b.reag, ok: true }].concat(shuffle(fout).slice(0, 3)));
+    q = { r, opt };
+  }
+  if (!q) { box.innerHTML = '<p>Er kon geen syntheseroute gemaakt worden met de gekozen lessen.</p>'; return; }
+  const r = q.r;
+  const kop = '<div class="rx"><figure class="rx-mol"><div class="molbox rx-box">' + mol(r.start.s, r.start.n, 28) + '</div><figcaption>' + esc(r.start.n) + '</figcaption></figure>' +
+    '<div class="rx-arrow"><span class="rx-reag">2 stappen</span><span aria-hidden="true" class="rx-line">⟶</span><span class="sr">wordt</span></div>' +
+    '<figure class="rx-mol"><div class="molbox rx-box">' + mol(r.doel.s, r.doel.n, 28) + '</div><figcaption><b>' + esc(r.doel.n) + '</b></figcaption></figure></div>';
+  box.innerHTML = '<p class="mute" style="margin-bottom:4px">L11 syntheseroute</p><h2 style="font-size:20px">Hoe maak je ' + esc(r.doel.n) + ' uit ' + esc(r.start.n) + ' in twee stappen?</h2>' + kop +
+    '<div class="choice" style="margin-top:12px">' + q.opt.map((o, i) => '<button type="button" data-c="' + i + '"><span class="k">' + (i + 1) + '</span><span>Stap 1: ' + esc(o.s1) + '<br>Stap 2: ' + esc(o.s2) + '</span></button>').join('') + '</div><div id="rxFb"></div>';
+  $$('.choice button', box).forEach(b => { b.onclick = () => {
+    const c = +b.dataset.c, ok = !!q.opt[c].ok, j = q.opt.findIndex(o => o.ok);
+    $$('.choice button', box).forEach(x => { x.disabled = true; const i = +x.dataset.c; if (i === j) x.classList.add('right'); else if (i === c) x.classList.add('wrong'); });
+    synFb(ok, ok ? 'Juist!' : 'Niet juist. De juiste route staat hieronder.',
+      '<p><b>Stap 1: ' + esc(r.a.titel) + '</b></p>' + schema(r.a, true) + '<p>' + esc(r.a.uitleg) + '</p><p><b>Stap 2: ' + esc(r.b.titel) + '</b></p>' + schema(r.b, true) + '<p>' + esc(r.b.uitleg) + '</p>');
+  }; });
+}
+function synFb(ok, titel, body) {
+  $('#rxFb').innerHTML = '<div class="fb ' + (ok ? 'ok' : 'bad') + '" role="status"><div class="t"><span aria-hidden="true">' + (ok ? '✓' : '✗') + '</span> ' + esc(titel) + '</div>' + body + '<p style="margin-bottom:0"><button type="button" class="p" id="rxNx">Volgende vraag</button></p></div>';
+  $('#rxNx').onclick = nieuweSyn; $('#rxNx').focus();
+  $('#rxFb').scrollIntoView && $('#rxFb').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  score(ok);
 }
 
 /* ================= Chemisch rekenen ================= */
@@ -322,5 +403,5 @@ function rekFb(ok, titel, body) {
   $('#rxNx').onclick = nieuweRek; $('#rxNx').focus();
   score(ok);
 }
-A.reac = { load, REK, MCREK, graphOf, get DATA() { return DATA; } };
+A.reac = { load, REK, MCREK, POLY, routes, graphOf, get DATA() { return DATA; } };
 })(window);
