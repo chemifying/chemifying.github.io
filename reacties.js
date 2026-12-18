@@ -33,6 +33,9 @@ function mol(smi, label, scale) {
   return vb ? svg.replace('<svg ', '<svg width="' + vb[1] + '" height="' + vb[2] + '" ') : svg;
 }
 function rec(smi) { const g = graphOf(smi); return { atomen: g.atoms.map(a => [a.el, a.x, a.y, a.charge || 0]), bindingen: g.bonds.map(b => [b.a, b.b, b.o]) }; }
+function schemaBegin(it) { // beginstof gevraagd, reagens en product getoond
+  return schema(it, true).replace(/^<div class="rx">[\s\S]*?(?=<div class="rx-arrow">)/, '<div class="rx"><figure class="rx-mol"><div class="molbox rx-box rx-q" aria-label="gevraagde beginstof">?</div><figcaption>&nbsp;</figcaption></figure>');
+}
 function schema(it, toonProduct) {
   const rs = it.r.map(r => '<figure class="rx-mol"><div class="molbox rx-box">' + mol(r.s, r.n, 28) + '</div><figcaption>' + esc(r.n) + '</figcaption></figure>').join('<span class="rx-plus" aria-hidden="true">+</span>');
   const pijl = '<div class="rx-arrow"><span class="rx-reag">' + esc(it.reag) + '</span><span aria-hidden="true" class="rx-line">⟶</span><span class="sr">geeft</span></div>';
@@ -135,10 +138,18 @@ function nieuweMc() {
   for (let t = 0; t < 30 && !q; t++) {
     const it = pick(l), soort = Math.random();
     const alts = altPlus(it);
-    if (soort < 0.55 && alts.length >= 2) {
+    if (soort >= 0.62 && soort < 0.82 && it.p.s !== 'geen' && it.r.length === 1 && !it.r[0].s.includes('.')) { // omgekeerd: welke beginstof?
+      const same = DATA.filter(x => x.reag === it.reag && x.r.length === 1 && !x.r[0].s.includes('.'));
+      const geeftDoel = new Set(same.filter(x => x.p.s === it.p.s).map(x => x.r[0].s));
+      const seen = new Set([it.r[0].s]), cand = [];
+      shuffle(same).forEach(x => { const r = x.r[0]; if (!seen.has(r.s) && !geeftDoel.has(r.s)) { seen.add(r.s); cand.push(r); } });
+      if (cand.length < 2) continue;
+      const opt = shuffle([it.r[0]].concat(cand.slice(0, 3)));
+      q = { it, vraag: 'Welke beginstof heb je nodig?', opt: opt.map(o => ({ html: '<span class="mb">' + mol(o.s, o.n, 22) + '</span><span style="flex:1.2">' + esc(o.n) + '</span>', label: o.n })), juist: opt.indexOf(it.r[0]), toon: 'begin' };
+    } else if (soort < 0.45 && alts.length >= 2) {
       const opt = shuffle([it.p].concat(alts.slice(0, 3)));
       q = { it, vraag: 'Wat is het hoofdproduct?', opt: opt.map(o => ({ html: (o.s === 'geen' ? '' : '<span class="mb">' + mol(o.s, o.n, 22) + '</span>') + '<span style="flex:1.2">' + esc(o.n) + '</span>', label: o.n })), juist: opt.indexOf(it.p), toon: false };
-    } else if (soort < 0.8 && it.p.s !== 'geen') {
+    } else if (soort < 0.62 && it.p.s !== 'geen') {
       const fam = r => (/LiAlH|NaBH|H₂[ ,]|H₂$|Rh|Raney/.test(r) ? 'red' : /Cr₂O|KMnO|HNO₃ \(|oxid/.test(r) ? 'ox' : r);
       const zelfde = DATA.filter(x => x.r.map(y => y.s).join() === it.r.map(y => y.s).join() && x.p.s === it.p.s).map(x => x.reag);
       const andere = shuffle([...new Set(DATA.filter(x => x.reag !== it.reag && x.titel !== it.titel && fam(x.reag) !== fam(it.reag) && !zelfde.includes(x.reag)).map(x => x.reag))]).slice(0, 3);
@@ -153,7 +164,7 @@ function nieuweMc() {
   }
   if (!q) { box.innerHTML = '<p>Er kon geen vraag gemaakt worden.</p>'; return; }
   const it = q.it;
-  const sch = q.toon === 'reag' ? schema(Object.assign({}, it, { reag: '?' }), true) : schema(it, q.toon === 'type');
+  const sch = q.toon === 'reag' ? schema(Object.assign({}, it, { reag: '?' }), true) : q.toon === 'begin' ? schemaBegin(it) : schema(it, q.toon === 'type');
   box.innerHTML = '<h2 style="font-size:20px">' + esc(q.vraag) + '</h2>' + sch + '<div class="choice" style="margin-top:12px">' + q.opt.map((o, i) => '<button type="button" data-c="' + i + '"><span class="k">' + (i + 1) + '</span>' + o.html + '</button>').join('') + '</div><div id="rxFb"></div>';
   $$('.choice button', box).forEach(b => { b.onclick = () => {
     const c = +b.dataset.c, ok = c === q.juist;
