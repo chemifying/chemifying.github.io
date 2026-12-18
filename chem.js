@@ -344,15 +344,19 @@ C.groups = function (g) {
       if (cs.length === 1) add('–NH₂ (amine)'); else if (cs.length === 2) add('–NH– (amine)'); else if (cs.length === 3) add('N< (amine)');
     }
   });
+  const rings = sixRings(g, adj).filter(r => r.every(i => at(i).el === 'C'));
+  // aromatische zesring: alle bindingen 1.5, of (gefuseerd, bv. naftaleen) elk atoom heeft een dubbele/aromatische binding in de ring
+  const inR = (r, x, y) => r.includes(x) && r.includes(y);
+  const benz = rings.filter(r => r.every(i => adj[i].some(e => r.includes(e.n) && (e.o === 1.5 || e.o === 2))) && r.some(i => adj[i].some(e => r.includes(e.n) && e.o === 1.5)));
+  const aromBond = b => benz.some(r => inR(r, b.a, b.b)) || benz.some(r => r.includes(b.a)) && benz.some(r => r.includes(b.b)) && rings.some(r => inR(r, b.a, b.b) && r.every(i => adj[i].some(e => r.includes(e.n) && (e.o === 1.5 || e.o === 2))));
+  const fusedAr = rings.filter(r => !benz.includes(r) && r.every(i => adj[i].some(e => r.includes(e.n) && (e.o === 1.5 || e.o === 2))) && r.some(i => benz.some(q => q.includes(i))));
   g.bonds.forEach(b => {
     if (at(b.a).el === 'C' && at(b.b).el === 'C') {
-      if (b.o === 2) add('C=C');
+      if (b.o === 2 && !benz.concat(fusedAr).some(r => inR(r, b.a, b.b))) add('C=C');
       if (b.o === 3) add('C≡C');
     }
   });
-  const rings = sixRings(g, adj).filter(r => r.every(i => at(i).el === 'C'));
-  const benz = rings.filter(r => { let k = 0; for (let j = 0; j < 6; j++) { const e = adj[r[j]].find(x => x.n === r[(j + 1) % 6]); if (e && e.o === 1.5) k++; } return k === 6; });
-  if (benz.length) out['benzeenring'] = benz.length;
+  if (benz.length + fusedAr.length) out['benzeenring'] = benz.length + fusedAr.length;
   return out;
 };
 

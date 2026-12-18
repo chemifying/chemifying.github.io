@@ -145,6 +145,7 @@ function oxyName(r) { // alkyl → alkoxy
 }
 function complexSubst(m, atoms, attach, depth) {
   if (depth > 6) return null;
+  NOTES.add('buiten');
   const inF = new Set(atoms), el = m.el[attach];
   const nbs = i => m.adj[i].filter(j => inF.has(j));
   const sub = (start, from) => { const blocked = new Set([from]); const a = branchAtoms2(m, start, blocked, inF); return [a, substName(m, a, start, depth)]; };
@@ -946,6 +947,7 @@ function addRadico(m, units, principal, res) {
 /* meerdere N, waarvan minstens één met extra koolstofgroepen: de kleine groepen op N worden N-voorvoegsels
    (N1-methyl…), de rest is een gewoon (di)amine: bv. N1-methyl-1,2-ethaandiamine */
 function nameMultiAmine(m, units, am2) {
+  NOTES.add('buiten');
   if (units.some(u => !['amine', 'amine2', 'halogeen', 'ether', 'nitro'].includes(u.cls))) fail('sec amine met andere groepen');
   const allN = new Set(units.filter(u => u.cls === 'amine' || u.cls === 'amine2').map(u => u.atoms[0]));
   const rem = new Set(), pre = [];
@@ -1005,6 +1007,7 @@ function hetBase(name) { // stam voor een achtervoegsel of -yl: oxolaan → oxol
 function hetOrders(ring, X) { const n = ring.length, s0 = ring.indexOf(X); return [1, -1].map(d => Array.from({ length: n }, (_, k) => ring[((s0 + d * k) % n + n) % n])); }
 /* heteroring als zijgroep: (oxolan-2-yl), (pyridin-3-yl) */
 function hetSubst(m, ring, attach, inF) {
+  NOTES.add('buiten');
   const hk = hetKind(m, ring); // gooit een duidelijke reden als de heteroring niet benoemd kan worden
   const rs = new Set(ring), subs = [];
   for (const x of ring) for (const j of m.adj[x]) {
@@ -1019,6 +1022,7 @@ function hetSubst(m, ring, attach, inF) {
   return wrap((subs.length ? joinPrefixes(f.locs) : '') + hetBase(hk.name) + '-' + f.l + '-yl');
 }
 function nameHetero(m, units, principal, ring) {
+  NOTES.add('buiten');
   const hk = hetKind(m, ring), rs = new Set(ring);
   const pu = [], attached = new Set();
   if (principal) for (const u of units) if (PRIO_MAP[u.cls] === principal) {
@@ -1155,6 +1159,7 @@ function polySubst(m, P, at0, inF, depth) {
   return wrap(attach(pre, base) + '-' + f.atl + '-yl');
 }
 function namePoly(m, units, principal, P) {
+  NOTES.add('buiten');
   const info = polyNumberings(m, P);
   const inP = i => P.atoms.has(i);
   const pu = [], attached = new Set();
@@ -1208,7 +1213,7 @@ function namePoly(m, units, principal, P) {
   const aanv = [];
   if (info.kind === 'fused' && pu.length === 1 && !prefs.length && FUSED[info.name].triv[principal] && pu[0].mode === (principal === 'zuur' ? 'op' : 'in')) aanv.push(f.nu.lab[f.pos.get(pu[0].at)] + '-' + FUSED[info.name].triv[principal]);
   if (info.kind === 'bicyclo' && !pu.length && !prefs.length && !f.un.length && info.sizes.join() === '4,4,0') aanv.push('decahydronaftaleen');
-  const r = { order: f.nu.order, loc: new Map(f.nu.order.map((a, k) => [a, labNum(f.nu.lab[k])])), pl: f.pl, enes: f.en, ynes: f.yn, pre: f.pre.map(p => [p[2], p[1]]), prefs, ring: true, n, poly: info, reasons: [], principal, pu: pu.map(p => p.u) };
+  const r = { order: f.nu.order, loc: new Map(f.nu.order.map((a, k) => [a, /^\d+$/.test(f.nu.lab[k]) ? +f.nu.lab[k] : f.nu.lab[k]])), pl: f.pl, enes: f.en, ynes: f.yn, pre: f.pre.map(p => [p[2], p[1]]), prefs, ring: true, n, poly: info, reasons: [], principal, pu: pu.map(p => p.u) };
   return { voorkeur: name, aanvaard: aanv, triviaal: [], radicofunctioneel: [], hoofdgroep: principal, stereo: null, r, units, prefixen: f.pre.map(p => p[1]), kind: 'polycyclus', mol: m };
 }
 function nameSecAmine(m, units, am2) {
@@ -1454,6 +1459,7 @@ C.nameDrawing = function (g, opts) {
   const out = { ok: true, voorkeur: names[0], aanvaard: names.slice(1), triviaal: res.triviaal || [], radicofunctioneel: res.radicofunctioneel || [], hoofdgroep: res.hoofdgroep, kind: res.kind, stereo: res.stereo ? res.stereo[0][1] : null };
   res.voorkeur = names[0];
   out.uitleg = uitleg(res);
+  out.buitenCursus = NOTES.has('buiten') || NOTES.has('somFP') || !!res.gelijkeKetens || /(tridec|tetradec|pentadec|heptadec|nonadec|icos|triacont|docos|tricos)/.test(names[0]);
   if (NOTES.has('somFP')) out.noot = 'Hier geven de cursusregel (kleinste som van de plaatsnummers) en de IUPAC-regel (eerste verschilpunt: vergelijk de nummers één voor één en kies de reeks met het eerste kleinere nummer) een andere nummering. De app volgt de IUPAC-regel. Zo’n molecule komt in de cursusoefeningen niet voor.';
   if (res.gelijkeKetens) out.noot = (out.noot ? out.noot + ' ' : '') + 'Er waren twee even goede hoofdketens; de app koos volgens IUPAC de keten met de laagste plaatsnummers voor de voorvoegsels.';
   if (m.multiStereo) out.noot = 'Er zijn meerdere C=C met E/Z-isomerie: de cursus geeft daar geen regel voor, dus de naam staat zonder E/Z.';

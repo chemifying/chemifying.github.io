@@ -162,7 +162,7 @@ V.tekenblad = function (main) {
         '<ol>' + nm.uitleg.map(u => '<li>' + esc(u.replace(/^Stap \d+: /, '')) + '</li>').join('') + '</ol>' +
         (nm.noot ? '<p class="mute" style="font-size:14px;margin:.3em 0">' + esc(nm.noot) + '</p>' : '') +
         (nm.nummering ? '<button id="numMine">Toon de nummering op mijn tekening</button>' : '') +
-        '<p class="mute" style="font-size:13px;margin:.5em 0 0">Benoemd door de naamgevingsmotor van de app, met de regels van de cursus. Deze molecule zit niet in de oefenvragen.</p></div>';
+        '<p class="mute" style="font-size:13px;margin:.5em 0 0">' + (nm.buitenCursus ? 'Benoemd door de naamgevingsmotor van de app volgens de IUPAC-regels. Deze structuur valt (deels) buiten de cursus: zoiets krijg je op het examen normaal niet.' : 'Benoemd door de naamgevingsmotor van de app, met de regels van de cursus. Deze molecule zit niet in de oefenvragen.') + '</p></div>';
       const nb = $('#numMine'); if (nb) nb.onclick = () => { ed.showNumbers && ed.showNumbers(nm.nummering); };
       return;
     }
