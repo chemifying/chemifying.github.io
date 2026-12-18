@@ -199,7 +199,11 @@ function nieuweMc() {
     } else if (soort < 0.62 && it.p.s !== 'geen') {
       const fam = r => (/LiAlH|NaBH|H₂[ ,]|H₂$|Rh|Raney/.test(r) ? 'red' : /Cr₂O|KMnO|HNO₃ \(|oxid/.test(r) ? 'ox' : r);
       const zelfde = DATA.filter(x => x.r.map(y => y.s).join() === it.r.map(y => y.s).join() && x.p.s === it.p.s).map(x => x.reag);
-      const andere = shuffle([...new Set(DATA.filter(x => x.reag !== it.reag && x.titel !== it.titel && fam(x.reag) !== fam(it.reag) && !zelfde.includes(x.reag)).map(x => x.reag))]).slice(0, 3);
+      // een afleider mag niet stiekem ook juist zijn: andere hoofdstof (HBr ≠ HCl), of een reactie in de data met dezelfde beginstof die met dat reagens iets anders geeft
+      const kern = r => (r.replace(/^1\)\s*/, '').split(/[,(]| in | \+ /)[0] || '').trim();
+      const rs0 = it.r.map(y => y.s).join();
+      const anders = new Set(DATA.filter(x => x.r.map(y => y.s).join() === rs0 && x.p.s !== it.p.s).map(x => x.reag));
+      const andere = shuffle([...new Set(DATA.filter(x => x.reag !== it.reag && x.titel !== it.titel && fam(x.reag) !== fam(it.reag) && !zelfde.includes(x.reag) && (anders.has(x.reag) || kern(x.reag) !== kern(it.reag))).map(x => x.reag))]).filter((r, i, l) => l.findIndex(y => kern(y) === kern(r)) === i).slice(0, 3);
       if (andere.length < 3) continue;
       const opt = shuffle([it.reag].concat(andere));
       q = { it, vraag: 'Welk reagens (en welke omstandigheden) heb je nodig?', opt: opt.map(o => ({ html: esc(o), label: o })), juist: opt.indexOf(it.reag), toon: 'reag' };
