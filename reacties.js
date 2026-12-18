@@ -151,7 +151,7 @@ function nieuweTeken() {
   const twee = it.p.s.includes('.');
   box.innerHTML = '<h2 style="font-size:20px">' + esc(it.vraag || (twee ? 'Teken beide producten.' : 'Teken het (hoofd)product.')) + '</h2>' + schema(it, false) +
     '<p class="mute" style="margin:4px 0 10px">' + esc(it.titel.replace(/\s*\(.*\)$/, '').replace(/→.*$/, '')) + ' · ' + esc(LES[it.les]) + '</p><div id="ed"></div>' +
-    '<p class="row" style="margin-top:10px"><button type="button" class="p" id="rxChk">Controleer</button><button type="button" id="rxWeet">Ik weet het niet</button></p><div id="rxFb"></div>';
+    '<p class="row" style="margin-top:10px"><button type="button" class="p" id="rxChk">Controleer</button><button type="button" id="rxHint">Tip</button><button type="button" id="rxWeet">Ik weet het niet</button></p><div id="rxTip" aria-live="polite"></div><div id="rxFb"></div>';
   const ed = Editor.create($('#ed'), { grid: A.S.settings.raster, autoTidy: () => A.S.settings.rechttrekken !== false, confirm: (t, fn) => A.confirm(t, fn, 'Wissen') });
   A.reac.ed = ed; A.reac.it = it;
   const klaar = (ok, g, extra) => {
@@ -162,6 +162,8 @@ function nieuweTeken() {
     score(ok);
   };
   $('#rxWeet').onclick = () => klaar(false, null);
+  const TIP = { markovnikov: 'Regel van Markovnikov: de H gaat naar het C van de dubbele binding dat al de meeste H heeft.', antimarkovnikov: 'Hydroboratie is anti-Markovnikov: de OH komt op het C met de meeste H.', zaitsev: 'Regel van Zaitsev: de C=C komt waar het meest gesubstitueerde alkeen ontstaat.', richting: 'Kijk welke groep al op de ring staat: o/p-richter (OH, NH₂, alkyl, halogeen) of m-richter (NO₂, CHO, COOH, CN)?' };
+  $('#rxHint').onclick = () => { $('#rxHint').disabled = true; $('#rxTip').innerHTML = '<p class="mute" style="margin:6px 0">Tip: dit is een <b>' + esc(CAT[it.cat] || it.cat) + '</b>. ' + esc(TIP[it.regel] || '') + '</p>'; };
   $('#rxChk').onclick = () => {
     const g = ed.getGraph();
     const r = Chem.compareDrawing(g, rec(it.p.s), false);
@@ -171,7 +173,13 @@ function nieuweTeken() {
     let extra = '';
     try { const n = Chem.nameDrawing(g, {}); if (n && n.ok) extra = '<p>Jij tekende: ' + esc(n.voorkeur) + '.</p>'; } catch (e) {}
     if (!extra && r.details && r.details.length) extra = '<ul>' + r.details.map(d => '<li>' + esc(d) + '</li>').join('') + '</ul>';
-    const reac = it.r.some(x => { try { return Chem.compareDrawing(g, rec(x.s), false).ok; } catch (e) { return false; } });
+    const gelijk = smi => { try { return Chem.compareDrawing(g, rec(smi), false).ok; } catch (e) { return false; } };
+    const fout = (it.alt || []).find(a => a.s !== 'geen' && !a.s.includes('.') && gelijk(a.s));
+    if (fout) {
+      const anders = DATA.find(x => x !== it && x.r.map(y => y.s).join() === it.r.map(y => y.s).join() && x.p.s === fout.s);
+      extra = '<p>Je tekende <b>' + esc(fout.n) + '</b>. ' + (anders ? 'Dat krijg je met een ander reagens: ' + esc(anders.reag) + ' (' + esc(anders.titel) + ').' : (it.regel === 'markovnikov' ? 'Dat is het anti-Markovnikov-product.' : it.regel === 'antimarkovnikov' ? 'Dat is het Markovnikov-product; hydroboratie geeft net het andere.' : it.regel === 'zaitsev' ? 'Dat is niet het meest gesubstitueerde alkeen (Zaitsev).' : 'Dat is een veelgemaakte fout: kijk nog eens goed wat dit reagens doet.')) + '</p>';
+    }
+    const reac = it.r.some(x => gelijk(x.s));
     if (reac) extra += '<p>Dat is de uitgangsstof: er moet wel iets veranderen.</p>';
     klaar(false, g, extra);
   };
