@@ -78,9 +78,56 @@ function overzicht(root) {
   const per = {};
   pool().forEach(it => { const k = it.les; per[k] = per[k] || {}; if (!per[k][it.titel]) per[k][it.titel] = it; });
   const open = !(window.matchMedia && matchMedia('(max-width:820px)').matches) ? ' open' : '';
-  root.innerHTML = '<div id="rxF"></div>' + (open ? '' : '<p class="mute" style="margin:10px 0 0">Tik op een les om de reacties te openen.</p>') + Object.keys(LES).filter(k => per[k]).map(k => '<details class="rxles" style="margin-top:12px"' + open + '><summary><h2 style="display:inline;margin:0">' + esc(LES[k]) + '</h2> <span class="mute">(' + Object.keys(per[k]).length + ')</span></summary><div style="margin-top:10px">' +
+  root.innerHTML = '<div id="rxF"></div>' + syntheseschema(pool()) + (open ? '' : '<p class="mute" style="margin:10px 0 0">Tik op een les om de reacties te openen.</p>') + Object.keys(LES).filter(k => per[k]).map(k => '<details class="rxles" style="margin-top:12px"' + open + '><summary><h2 style="display:inline;margin:0">' + esc(LES[k]) + '</h2> <span class="mute">(' + Object.keys(per[k]).length + ')</span></summary><div style="margin-top:10px">' +
     Object.values(per[k]).map(it => '<div class="card" style="margin-bottom:12px"><h3 style="margin:0 0 6px;font-size:18px">' + esc(it.titel) + ' <span class="pill">' + esc(CAT[it.cat] || it.cat) + '</span></h3>' + schema(it, true) + '<p style="margin:8px 0 0">' + esc(it.uitleg) + '</p></div>').join('') + '</div></details>').join('');
   lesFilter($('#rxF', root), () => overzicht(root));
+}
+
+
+/* ---------- syntheseschema (L11): van stofklasse naar stofklasse ---------- */
+const KL_NAAM = { zuur: 'carbonzuur', zuurhalogenide: 'zuurchloride', ester: 'ester', amide: 'amide', nitril: 'nitril', aldehyde: 'aldehyde', keton: 'keton', alcohol: 'alcohol', thiol: 'thiol', amine: 'amine' };
+const KL_ORDE = ['alkaan', 'cycloalkaan', 'alkylbenzeen', 'alkeen', 'alkyn', 'aromaat', 'halogeenalkaan', 'halogeenbenzeen', 'halfacetaal', 'acetaal', 'alcohol', 'alkanolaat / zout', 'ether', 'thiol', 'sulfide', 'aldehyde', 'keton', 'carbonzuur', 'zuurchloride', 'ester', 'amide', 'nitril', 'amine', 'nitroverbinding'];
+const klc = {};
+const PRI = ['zuurchloride', 'ester', 'amide', 'carbonzuur', 'nitril', 'aldehyde', 'keton', 'acetaal', 'halfacetaal', 'alcohol', 'thiol', 'amine'];
+function klasse1(f) {
+  const g0 = graphOf(f), g = Chem.prepare ? Chem.prepare(g0) : g0;
+  let r = null; try { r = Chem.nameDrawing(g0); } catch (e) { r = null; }
+  const els = g.atoms.map(a => a.el), nO = i => g.bonds.filter(b => (b.a === i && els[b.b] === 'O' && b.o === 1) || (b.b === i && els[b.a] === 'O' && b.o === 1)).length;
+  const aro = g.bonds.some(b => b.o === 1.5);
+  const gemO = els.some((e, i) => e === 'C' && nO(i) >= 2);
+  if (r && r.hoofdgroep && KL_NAAM[r.hoofdgroep]) { const k = KL_NAAM[r.hoofdgroep]; return k === 'alcohol' && gemO ? 'halfacetaal' : k; }
+  if (els.includes('N') && g.atoms.some(a => a.el === 'N' && a.charge === 1)) return 'nitroverbinding';
+  if (els.includes('S')) return 'sulfide';
+  if (els.includes('O')) return gemO ? 'acetaal' : 'ether';
+  if (els.some(e => ['F', 'Cl', 'Br', 'I'].includes(e))) return aro ? 'halogeenbenzeen' : 'halogeenalkaan';
+  if (aro) return 'aromaat';
+  if (g.bonds.some(b => b.o === 3)) return 'alkyn';
+  if (g.bonds.some(b => b.o === 2)) return 'alkeen';
+  return 'alkaan';
+}
+function klasse(smi) {
+  if (!smi || smi === 'geen') return null;
+  if (klc[smi]) return klc[smi];
+  let k;
+  if (/Na\+|K\+/.test(smi)) k = 'alkanolaat / zout';
+  else { const ks = smi.split('.').map(klasse1); k = ks.slice().sort((a, b) => (PRI.indexOf(a) + 1 || 99) - (PRI.indexOf(b) + 1 || 99))[0]; }
+  return (klc[smi] = k);
+}
+function syntheseschema(l) {
+  const map = {};
+  l.forEach(it => {
+    if (it.p.s === 'geen' || it.regel === 'richting') return;
+    const v = klasse(it.r[0].s); let n = klasse(it.p.s); if (!v || !n) return;
+    if (v === 'aromaat' && n === 'aromaat') n = 'alkylbenzeen'; if (v === 'aromaat' && n === 'alkaan') n = 'cycloalkaan';
+    const key = v + '→' + n; map[v] = map[v] || {}; map[v][n] = map[v][n] || new Map();
+    if (!map[v][n].has(it.titel)) map[v][n].set(it.titel, it);
+  });
+  const vans = Object.keys(map).sort((a, b) => KL_ORDE.indexOf(a) - KL_ORDE.indexOf(b));
+  return '<details class="card rxschema" style="margin-top:12px"><summary><h2 style="display:inline;margin:0;font-size:20px">Syntheseschema: van stofklasse naar stofklasse</h2></summary>' +
+    '<p class="mute" style="margin:8px 0">Overzicht van de synthesereacties (zoals in L11): per beginstof zie je naar welke stofklasse je kunt gaan en met welk reagens.</p>' +
+    vans.map(v => '<h3 style="margin:14px 0 4px;font-size:17px">' + esc(v) + '</h3><ul style="margin:0;padding-left:20px">' +
+      Object.keys(map[v]).sort((a, b) => KL_ORDE.indexOf(a) - KL_ORDE.indexOf(b)).map(n => '<li style="margin:4px 0">→ <b>' + esc(n) + '</b>: ' +
+        [...map[v][n].values()].map(it => esc(it.titel) + ' <span class="mute">(' + esc(it.reag) + '; ' + esc(it.les) + ')</span>').join('; ') + '</li>').join('') + '</ul>').join('') + '</details>';
 }
 
 /* ---------- product tekenen ---------- */
