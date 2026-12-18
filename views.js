@@ -444,7 +444,7 @@ V.dev = function (main) {
 };
 
 /* ================= router en opstart ================= */
-const SCREENS = ['oefenen', 'mix', 'tekenblad', 'spiekbriefje', 'eigenschappen', 'resultaten', 'instellingen', 'vraag', 'dev', 'toetsklaar', 'klaar'];
+const SCREENS = ['oefenen', 'mix', 'tekenblad', 'spiekbriefje', 'eigenschappen', 'reacties', 'resultaten', 'instellingen', 'vraag', 'dev', 'toetsklaar', 'klaar'];
 A.route = function () {
   const h = (location.hash || '#oefenen').slice(1).split('/');
   let scr = SCREENS.includes(h[0]) ? h[0] : 'oefenen';
