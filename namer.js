@@ -999,10 +999,51 @@ function hetKind(m, ring) {
   let typ = null;
   if (!dbl && !aro && ringBonds.every(b => b === 1)) typ = 's';
   else if ((n === 5 && (dbl === 2 || aro >= 4)) || (n === 6 && el === 'N' && (dbl === 3 || aro === 6))) typ = 'a';
+  if (typ === 'a' && el === 'N' && n === 5 && dbl === 2 && m.adj[X].some(j => ring.includes(j) && bo(m, X, j) === 2)) fail('heteroring buiten de lijst');
+  if (!typ && !aro && HYDROPARENT[el + n]) { // gedeeltelijk onverzadigd: hydro-voorvoegsels op de volledig onverzadigde stam
+    if (ring.some(a => m.adj[a].some(j => !ring.includes(j) && bo(m, a, j) === 2))) fail('gedeeltelijk onverzadigde heteroring met dubbel gebonden groep');
+    return { X, el, n, name: HYDROPARENT[el + n], arom: false, partial: true };
+  }
   const name = typ && HETNAME[el + n + typ];
   if (!name) fail(typ ? 'heteroring buiten de lijst' : 'gedeeltelijk onverzadigde heteroring');
   return { X, el, n, name, arom: typ === 'a' };
 }
+/* volledig onverzadigde stam (mancude) voor hydro-namen: 2,3-dihydrofuraan, 3,4-dihydro-2H-pyraan, 1,2,3,6-tetrahydropyridine */
+const HYDROPARENT = { O5: 'furaan', S5: 'thiofeen', N5: 'pyrrool', O6: 'pyraan', S6: 'thiopyraan', N6: 'pyridine', O7: 'oxepine', S7: 'thiepine', N7: 'azepine' };
+const HYDROMULT = { 2: 'di', 4: 'tetra', 6: 'hexa' };
+/* alle schrijfwijzen voor één nummering o (o[0] = heteroatoom): aangeduide waterstof h + hydro-plaatsen */
+function hydroOpts(m, hk, o) {
+  if (!hk.partial) return [{ h: null, hy: [], ih: '' }];
+  const n = o.length, D = new Set();
+  for (let k = 0; k < n; k++) if (bo(m, o[k], o[(k + 1) % n]) === 2) D.add(k);
+  const noDb = hk.el !== 'N' ? 1 : 0; // O en S hebben nooit een dubbele binding in de ring
+  const avail = n - noDb, needH = avail % 2 === 1;
+  const res = [];
+  for (const h of needH ? o.map((_, k) => k).filter(k => k >= noDb) : [null]) {
+    const ex = new Set(); if (noDb) ex.add(0); if (h !== null) ex.add(h);
+    // perfecte koppelingen langs de ring op de overige posities
+    const M = [];
+    (function go(used, edges) {
+      const k = [...Array(n).keys()].find(i => !ex.has(i) && !used.has(i));
+      if (k === undefined) { M.push(edges.slice()); return; }
+      for (const j of [(k + 1) % n, (k - 1 + n) % n]) if (!ex.has(j) && !used.has(j)) { const e = (j === (k + 1) % n) ? k : j; used.add(k); used.add(j); edges.push(e); go(used, edges); edges.pop(); used.delete(k); used.delete(j); }
+    })(new Set(), []);
+    if (!M.length) continue; // met deze aangeduide waterstof bestaat geen volledig onverzadigde stam
+    const inD = new Set(); D.forEach(e => { inD.add(e); inD.add((e + 1) % n); });
+    if (h !== null && inD.has(h)) continue;
+    const hy = []; for (let k = 0; k < n; k++) if (!ex.has(k) && !inD.has(k)) hy.push(k + 1);
+    res.push({ h: h === null ? null : h + 1, hy, ih: h === null ? '' : (h + 1) + 'H-' });
+  }
+  const seen = new Set(); return res.filter(r => { const k = r.h + '|' + r.hy; if (seen.has(k)) return false; seen.add(k); return true; });
+}
+function hydroCas(pre, hx) { // 2,3-dihydro-5-methylfuraan: 'hydro' telt alfabetisch als h
+  const parts = [[hx.hy.join(','), HYDROMULT[hx.hy.length] + 'hydro', 'hydro']];
+  const byName = new Map(); pre.forEach(([l, nm]) => { if (!byName.has(nm)) byName.set(nm, []); byName.get(nm).push(l); });
+  for (const [nm, ls] of byName) parts.push([numSort(ls).join(','), (ls.length > 1 ? (nm[0] === '(' || nm[0] === '[' ? KMULT[ls.length] : mult(ls.length)) : '') + nm, alphaKey(nm)]);
+  parts.sort((a, b) => cmpStr(a[2], b[2]));
+  return parts.map(p => p[0] + '-' + p[1]).join('-');
+}
+const hydroWord = r => r.hy.length ? r.hy.join(',') + '-' + (HYDROMULT[r.hy.length] || fail('heteroring buiten de lijst')) + 'hydro' + (r.ih ? '-' : '') : '';
 function hetBase(name) { // stam voor een achtervoegsel of -yl: oxolaan → oxolan, pyridine → pyridin, thiofeen → thiofen, 1H-pyrrool → pyrrol
   return name.replace(/^1H-/, '').replace(/aan$/, 'an').replace(/een$/, 'en').replace(/ool$/, 'ol').replace(/ine$/, 'in');
 }
@@ -1018,10 +1059,13 @@ function hetSubst(m, ring, attach, inF) {
     if (bo(m, x, j) !== 1) return null;
     const a = branchAtoms2(m, j, rs, inF); const nm = substName(m, a, j, 1); if (!nm) return null; subs.push([x, nm]);
   }
-  const F = hetOrders(ring, hk.X).map(o => ({ l: o.indexOf(attach) + 1, locs: subs.map(([x, nm]) => [o.indexOf(x) + 1, nm]) }));
-  F.sort((a, b) => a.l - b.l || lower(a.locs.map(q => q[0]), b.locs.map(q => q[0])));
+  const F = []; hetOrders(ring, hk.X).forEach(o => hydroOpts(m, hk, o).forEach(hx => F.push({ hx, l: o.indexOf(attach) + 1, locs: subs.map(([x, nm]) => [o.indexOf(x) + 1, nm]) })));
+  if (!F.length) fail('heteroring buiten de lijst');
+  F.sort((a, b) => (a.hx.h || 0) - (b.hx.h || 0) || a.l - b.l || lower(a.hx.hy, b.hx.hy) || lower(a.locs.map(q => q[0]), b.locs.map(q => q[0])));
   const f = F[0];
-  return wrap((subs.length ? joinPrefixes(f.locs) : '') + hetBase(hk.name) + '-' + f.l + '-yl');
+  const core = hk.partial ? hydroWord(f.hx) + f.hx.ih + hetBase(hk.name) : hetBase(hk.name);
+  const jp = subs.length ? joinPrefixes(f.locs) : '';
+  return wrap((jp ? jp + (/^\d/.test(core) ? '-' : '') : '') + core + '-' + f.l + '-yl');
 }
 function nameHetero(m, units, principal, ring) {
   NOTES.add('buiten');
@@ -1041,24 +1085,32 @@ function nameHetero(m, units, principal, ring) {
     const [nm, atoms] = nameBranch(m, j, x, rs);
     prefs.push([x, nm, atoms]);
   }
-  const F = hetOrders(ring, hk.X).map(o => { const loc = new Map(o.map((a, i) => [a, i + 1])); return { order: o, loc, pl: numSort(pu.map(p => loc.get(p.at))), pre: prefs.map(([x, nm]) => [loc.get(x), nm]) }; });
+  const F = []; hetOrders(ring, hk.X).forEach(o => { const loc = new Map(o.map((a, i) => [a, i + 1])); hydroOpts(m, hk, o).forEach(hx => F.push({ hx, order: o, loc, pl: numSort(pu.map(p => loc.get(p.at))), pre: prefs.map(([x, nm]) => [loc.get(x), nm]) })); });
+  if (!F.length) fail('heteroring buiten de lijst');
   const alphaL = f => f.pre.slice().sort((p, q) => cmpStr(alphaKey(p[1]), alphaKey(q[1])) || p[0] - q[0]).map(p => p[0]);
-  F.sort((a, b) => lower(a.pl, b.pl) || lower(a.pre.map(p => p[0]), b.pre.map(p => p[0])) || lower(alphaL(a), alphaL(b)));
+  F.sort((a, b) => (a.hx.h || 0) - (b.hx.h || 0) || lower(a.pl, b.pl) || lower(a.hx.hy, b.hx.hy) || lower(a.pre.map(p => p[0]), b.pre.map(p => p[0])) || lower(alphaL(a), alphaL(b)));
   const f = F[0];
-  let parent = hk.name;
+  let parent = hk.partial ? f.hx.ih + hk.name : hk.name;
   const pre = joinPrefixes(f.pre);
   let suf = '';
   if (pu.length) {
     const word = pu[0].mode === 'op' ? RINGSUFFIX[principal] : SUFFIX[principal];
     const mm = pu.length > 1 ? mult(pu.length) : '';
     const sufw = mm ? 'a' === mm.slice(-1) && /^[aeiou]/.test(word) ? mm + word : mm + word : word;
-    const base = /^[aeiouy]/.test(sufw) ? hetBase(parent) : parent;
-    parent = (parent.startsWith('1H-') && !base.startsWith('1H-') ? '1H-' : '') + base;
+    const ihp = (parent.match(/^\d+H-/) || [''])[0];
+    const base = /^[aeiouy]/.test(sufw) ? hetBase(parent.slice(ihp.length)) : parent.slice(ihp.length);
+    parent = ihp + base;
     suf = '-' + f.pl.join(',') + '-' + sufw;
   }
+  const hw = hk.partial ? hydroWord(f.hx) : '';
+  if (hw) parent = hw + parent;
   let voorkeur = (pre ? attach(pre, parent) : parent) + suf;
-  if (pre && parent.startsWith('1H-')) voorkeur = pre + '-' + parent + suf; // 1-methyl-1H-pyrrool
+  if (pre && /^\d/.test(parent)) voorkeur = pre + '-' + parent + suf; // 1-methyl-1H-pyrrool, 5-methyl-2,3-dihydrofuraan
   const aanv = [];
+  if (hw && pre) { // CAS-schrijfwijze: hydro alfabetisch tussen de voorvoegsels
+    const cas = hydroCas(f.pre, f.hx), rest = parent.slice(hw.length);
+    aanv.push((/^\d/.test(rest) ? cas + '-' + rest : cas + rest) + suf);
+  }
   if (!pu.length && !pre && HETTRIV[hk.name]) aanv.push(HETTRIV[hk.name].replace(/ \(.*\)$/, ''));
   const r = { order: f.order, loc: f.loc, pl: f.pl, enes: [], ynes: [], pre: f.pre, prefs, ring: true, n: ring.length, het: hk, reasons: [], principal, pu: pu.map(p => p.u) };
   return { voorkeur, aanvaard: aanv, triviaal: [], radicofunctioneel: [], hoofdgroep: principal, stereo: null, r, units, prefixen: f.pre.map(p => p[1]), kind: 'heteroring', mol: m };
@@ -1340,7 +1392,7 @@ function uitleg(res) {
     else st3.push('Stap 1: Twee ringen delen twee of meer C-atomen (bicyclisch): bicyclo[' + P.sizes.join('.') + '] = aantal C in elke brug tussen de twee bruggenhoofden, grootste eerst; stam naar het totaal aantal C.', 'Stap 2: Nummer vanaf een bruggenhoofd langs de grootste brug, dan de middelste brug terug, dan de kleinste brug.');
     if (h) st3.push('De hoofdgroep (' + (KLASSE_NAAM[h] || h) + ') krijgt het laagst mogelijke nummer en wordt achtervoegsel.'); if (prefs.length) st3.push('Voorvoegsels alfabetisch met hun plaatsnummer.');
     st3.push('Let op: dit valt buiten het stappenplan van de cursus; dit is de IUPAC-naam.'); st3.push('Naam: ' + res.voorkeur + '.'); return st3; }
-  if (kind === 'heteroring') { const hk = r.het; const st2 = ['Stap 1: De ring bevat een ' + ({ O: 'O', S: 'S', N: 'N' }[hk.el]) + '-atoom: een heteroring. De stamnaam is ' + hk.name + (hk.arom ? ' (aromatische ring met een behouden naam)' : ' (Hantzsch-Widman: ' + ({ O: 'oxa', S: 'thia', N: 'aza' }[hk.el]) + ' + ringgrootte ' + hk.n + ')') + '.', 'Stap 2: Nummer vanaf het heteroatoom (= 1), in de richting die de hoofdgroep en daarna de voorvoegsels de laagste nummers geeft.'];
+  if (kind === 'heteroring') { const hk = r.het; const st2 = ['Stap 1: De ring bevat een ' + ({ O: 'O', S: 'S', N: 'N' }[hk.el]) + '-atoom: een heteroring. De stamnaam is ' + hk.name + (hk.partial ? ' (de volledig onverzadigde ring; de verzadigde plaatsen krijg je met hydro-voorvoegsels zoals 2,3-dihydro' + (hk.n % 2 === 0 && hk.el !== 'N' || hk.el === 'N' && hk.n % 2 ? ', en de "aangeduide waterstof" zoals 2H- of 1H- zegt welk C- of N-atoom geen dubbele binding heeft' : '') + ')' : hk.arom ? ' (aromatische ring met een behouden naam)' : ' (Hantzsch-Widman: ' + ({ O: 'oxa', S: 'thia', N: 'aza' }[hk.el]) + ' + ringgrootte ' + hk.n + ')') + '.', (hk.partial ? 'Stap 2: Nummer vanaf het heteroatoom (= 1). Laagste nummers eerst voor de aangeduide waterstof (2H-, 1H-), dan voor de hoofdgroep, dan voor de hydro-plaatsen en pas daarna voor de voorvoegsels. De hydro-voorvoegsels (bv. 2,3-dihydro) komen vlak vóór de stamnaam en tellen niet mee in de alfabetische volgorde.' : 'Stap 2: Nummer vanaf het heteroatoom (= 1), in de richting die de hoofdgroep en daarna de voorvoegsels de laagste nummers geeft.')];
     if (h) st2.push('Stap 3: De hoofdgroep (' + (KLASSE_NAAM[h] || h) + ') wordt achtervoegsel.'); if (prefs.length) st2.push('Stap ' + (h ? 4 : 3) + ': Voorvoegsels alfabetisch met hun plaatsnummer.');
     st2.push('Let op: heteroringen zitten niet in het stappenplan van de cursus; dit is de IUPAC-naam.'); st2.push('Naam: ' + res.voorkeur + '.'); return st2; }
   if (kind === 'sulfide') return ['Stap 1: Een S tussen twee koolstofgroepen: sulfide.', 'Stap 2: Noem de twee alkylgroepen alfabetisch (gelijke groepen: di-) en zet "sulfide" erachter, in één woord.', 'Naam: ' + res.voorkeur + '.'];
@@ -1403,7 +1455,8 @@ const REDEN = {
   'heteroatoom met te veel bindingen': 'Het O- of S-atoom in de ring heeft nog een extra binding. Een neutraal O of S heeft maar twee bindingen; zo’n structuur bestaat niet als gewone stof.',
   'lacton': 'Er zit een C=O naast het heteroatoom in de ring (lacton, lactam of cyclisch anhydride). Die ringen hebben eigen namen buiten de cursus; de app geeft hier geen naam.',
   'meerdere heteroatomen in ring': 'De ring bevat meer dan één heteroatoom (bv. morfoline, piperazine, oxazool). Die namen vallen buiten de cursus; de app benoemt enkel ringen met één O, S of N.',
-  'gedeeltelijk onverzadigde heteroring': 'De heteroring is gedeeltelijk onverzadigd (bv. dihydrofuraan). Die namen (met hydro-voorvoegsels en aangeduide waterstof) vallen buiten de cursus.',
+  'gedeeltelijk onverzadigde heteroring': 'Deze kleine heteroring (3, 4 of 8 atomen) is gedeeltelijk onverzadigd. Zo\'n ring is zeer gespannen en de naam (bv. 2H-azirine, 2H-oxeet) vraagt regels die ver buiten de cursus liggen; de app benoemt hydro-heteroringen enkel bij 5, 6 en 7 atomen (bv. 2,3-dihydrofuraan, 3,4-dihydro-2H-pyraan).',
+  'gedeeltelijk onverzadigde heteroring met dubbel gebonden groep': 'De gedeeltelijk onverzadigde heteroring draagt een dubbel gebonden groep (bv. C=O). Daarvoor heb je \'toegevoegde waterstof\' nodig, zoals in furan-2(5H)-on. Die regel valt ver buiten de cursus, dus de app geeft hier geen naam.',
   'heteroring buiten de lijst': 'Deze heteroring heeft geen gangbare naam die de app kent (te groot of ongewoon aromatisch).',
   'heterocyclus': 'De ring bevat een ander atoom dan C (heterocyclus). Die heb je in de cursus enkel met triviale namen gezien (furaan, pyridine, …).',
   'meerdere ringen': 'Er staan meerdere ringen in de molecule. Dat zit niet in het stappenplan van de cursus (enkel naftaleen, antraceen, … met triviale naam).',
