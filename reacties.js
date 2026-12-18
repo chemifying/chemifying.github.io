@@ -78,9 +78,20 @@ function overzicht(root) {
   const per = {};
   pool().forEach(it => { const k = it.les; per[k] = per[k] || {}; if (!per[k][it.titel]) per[k][it.titel] = it; });
   const open = !(window.matchMedia && matchMedia('(max-width:820px)').matches) ? ' open' : '';
-  root.innerHTML = '<div id="rxF"></div>' + syntheseschema(pool()) + (open ? '' : '<p class="mute" style="margin:10px 0 0">Tik op een les om de reacties te openen.</p>') + Object.keys(LES).filter(k => per[k]).map(k => '<details class="rxles" style="margin-top:12px"' + open + '><summary><h2 style="display:inline;margin:0">' + esc(LES[k]) + '</h2> <span class="mute">(' + Object.keys(per[k]).length + ')</span></summary><div style="margin-top:10px">' +
-    Object.values(per[k]).map(it => '<div class="card" style="margin-bottom:12px"><h3 style="margin:0 0 6px;font-size:18px">' + esc(it.titel) + ' <span class="pill">' + esc(CAT[it.cat] || it.cat) + '</span></h3>' + schema(it, true) + '<p style="margin:8px 0 0">' + esc(it.uitleg) + '</p></div>').join('') + '</div></details>').join('');
+  root.innerHTML = '<div id="rxF"></div><div class="row" style="margin-top:10px"><label for="rxZoek"><b>Zoek een stof of reactie</b></label><input type="search" id="rxZoek" placeholder="bv. ethanol, Grignard, NaBH₄" autocomplete="off" style="flex:1 1 220px;min-width:0;max-width:420px"></div><div id="rxRes" aria-live="polite"></div><div id="rxAll">' + syntheseschema(pool()) + (open ? '' : '<p class="mute" style="margin:10px 0 0">Tik op een les om de reacties te openen.</p>') + Object.keys(LES).filter(k => per[k]).map(k => '<details class="rxles" style="margin-top:12px"' + open + '><summary><h2 style="display:inline;margin:0">' + esc(LES[k]) + '</h2> <span class="mute">(' + Object.keys(per[k]).length + ')</span></summary><div style="margin-top:10px">' +
+    Object.values(per[k]).map(it => '<div class="card" style="margin-bottom:12px"><h3 style="margin:0 0 6px;font-size:18px">' + esc(it.titel) + ' <span class="pill">' + esc(CAT[it.cat] || it.cat) + '</span></h3>' + schema(it, true) + '<p style="margin:8px 0 0">' + esc(it.uitleg) + '</p></div>').join('') + '</div></details>').join('') + '</div>';
   lesFilter($('#rxF', root), () => overzicht(root));
+  const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[₀-₉]/g, c => '0123456789'['₀₁₂₃₄₅₆₇₈₉'.indexOf(c)]).replace(/[⁺⁻]/g, '');
+  const kaart = it => '<div class="card" style="margin-bottom:12px"><h3 style="margin:0 0 6px;font-size:18px">' + esc(it.titel) + ' <span class="pill">' + esc(it.les) + ' · ' + esc(CAT[it.cat] || it.cat) + '</span></h3>' + schema(it, true) + '<p style="margin:8px 0 0">' + esc(it.uitleg) + '</p></div>';
+  const zoek = $('#rxZoek', root);
+  zoek.oninput = () => {
+    const q = norm(zoek.value.trim()), res = $('#rxRes', root), all = $('#rxAll', root);
+    if (q.length < 2) { res.innerHTML = ''; all.hidden = false; return; }
+    const delen = q.split(/\s+/);
+    const hits = pool().filter(it => { const t = norm([it.titel, it.reag, it.p.n, ...it.r.map(r => r.n), it.uitleg].join(' ')); return delen.every(d => t.includes(d)); });
+    all.hidden = true;
+    res.innerHTML = '<h2 style="font-size:17px;margin:12px 0 8px">' + (hits.length ? hits.length + ' reactie' + (hits.length > 1 ? 's' : '') + ' gevonden' + (hits.length > 40 ? ' (de eerste 40 staan hieronder)' : '') + '.' : 'Geen reacties gevonden. Probeer een andere naam of een reagens.') + '</h2>' + hits.slice(0, 40).map(kaart).join('');
+  };
 }
 
 
