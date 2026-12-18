@@ -111,7 +111,7 @@ const SUBST = [['*C', 'methyl'], ['*CC', 'ethyl'], ['*CCC', 'propyl'], ['*C(C)C'
   ['*S', 'mercapto'], ['*OC', 'methoxy'], ['*OCC', 'ethoxy'], ['*OCCC', 'propoxy'], ['*OC(C)C', 'isopropoxy'], ['*OCCCC', 'butoxy'], ['*C#N', 'cyano'], ['*Oc1ccccc1', 'fenoxy'],
   ['*C(=O)O', 'carboxy'], ['*C=O', 'formyl'], ['*C(=O)N', 'carbamoyl'], ['*C(=O)C', 'acetyl'], ['*C(=O)OC', '(methoxycarbonyl)'], ['*C(=O)OCC', '(ethoxycarbonyl)'], ['*C(=O)Cl', '(chloorcarbonyl)'], ['*OC(=O)C', 'acetoxy']];
 const BASES = [['*C(=O)O', 'benzoëzuur', ['benzeencarbonzuur'], 'zuur'], ['*C(N)=O', 'benzamide', ['benzeencarbonamide'], 'amide'], ['*C#N', 'benzonitril', ['benzeencarbonitril'], 'nitril'], ['*C=O', 'benzaldehyde', [], 'aldehyde'],
-  ['*O', 'fenol', ['hydroxybenzeen', 'benzenol'], 'alcohol'], ['*N', 'aniline', ['aminobenzeen'], 'amine'], ['*C', 'tolueen', ['methylbenzeen'], null]];
+  ['*O', 'fenol', ['hydroxybenzeen', 'benzenol'], 'alcohol'], ['*N', 'aniline', ['aminobenzeen'], 'amine'], ['*C', 'tolueen', ['methylbenzeen'], null], ['*S(=O)(=O)O', 'benzeensulfonzuur', [], null]];
 let TPL = null;
 function templates() {
   if (TPL) return TPL;
@@ -319,6 +319,7 @@ function classify(m) {
       const cs = nb.filter(j => m.el[j] === 'C');
       if (nb.length === 1 && cs.length === 1) units.push({ cls: m.chg[i] === -1 ? 'thiolaat' : 'thiol', c: cs[0], atoms: [i] });
       else if (cs.length === 2) units.push({ cls: 'sulfide', c: null, atoms: [i], cs });
+      else if (nb.length === 4 && cs.length === 1 && m.arom[cs[0]] && nb.filter(j => m.el[j] === 'O').length === 3) { /* sulfonzuur op benzeen: stam benzeensulfonzuur (nameBenzene) */ }
       else fail('S');
     }
     if (s === 'N') {
@@ -677,6 +678,7 @@ function nameBenzene(m, ring) {
   for (const x of ring) for (const j of m.adj[x]) { if (rs.has(j)) continue; const atoms = branchAtoms(m, j, rs); subs.push([x, j, atoms]); }
   const based = subs.map(([x, j, atoms]) => { const b = baseOf(m, atoms, j); return b ? [b.idx, x, b, atoms] : null; }).filter(Boolean);
   let base = null;
+  based.forEach(b => { if (b[2].triv === 'benzeensulfonzuur') b[0] = -1; }); // sulfonzuur heeft voorrang als stam
   if (based.length) { const top = Math.min(...based.map(b => b[0])); const tops = based.filter(b => b[0] === top); if (tops.length > 1) { if (tops[0][2].cls) return nameBenzeneMulti(m, ring, tops[0][2].cls); base = null; } else base = tops[0]; }
   const prefs = [];
   for (const [x, j, atoms] of subs) {
@@ -1451,6 +1453,8 @@ function oddGroups(m) {
     if (o === 2 && pair('C', 'N')) out.push('een C=N-binding (imine)');
     if (o === 2 && pair('C', 'S')) out.push('een C=S-binding');
     if (o === 1.5) return; // binding in een aromatische heteroring (pyrazool, isoxazool, ...)
+    const sulfon = i => el(i) === 'S' && m.adj[i].filter(j => el(j) === 'O').length === 3 && m.adj[i].filter(j => el(j) === 'O' && bo(m, i, j) === 2).length === 2 && m.adj[i].length === 4 && m.adj[i].some(j => el(j) === 'C' && m.arom[j]);
+    if ((pair('O', 'S')) && (sulfon(x) || sulfon(y))) return; // sulfonzuur op benzeen (L9)
     if (pair('N', 'N')) out.push('een N–N-binding');
     if (pair('O', 'O')) out.push('een O–O-binding (peroxide)');
     if (pair('N', 'O') && !(m.chg[x] === 1 || m.chg[y] === 1)) out.push('een N–O-binding');
