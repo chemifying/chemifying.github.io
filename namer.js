@@ -320,6 +320,12 @@ function classify(m) {
       if (nb.length === 1 && cs.length === 1) units.push({ cls: m.chg[i] === -1 ? 'thiolaat' : 'thiol', c: cs[0], atoms: [i] });
       else if (cs.length === 2) units.push({ cls: 'sulfide', c: null, atoms: [i], cs });
       else if (nb.length === 4 && cs.length === 1 && m.arom[cs[0]] && nb.filter(j => m.el[j] === 'O').length === 3) { /* sulfonzuur op benzeen: stam benzeensulfonzuur (nameBenzene) */ }
+      else if (nb.length === 4 && cs.length === 1 && nb.filter(j => m.el[j] === 'O').length === 3) units.push({ cls: 'sulfonzuur', c: cs[0], atoms: [i, ...nb.filter(j => m.el[j] === 'O')] });
+      else if (nb.length === 2 && cs.length === 1 && nb.some(j => m.el[j] === 'S')) { // disulfide R–S–S–R'
+        const j = nb.find(x => m.el[x] === 'S'), cj = m.adj[j].filter(x => m.el[x] === 'C');
+        if (m.adj[j].length !== 2 || cj.length !== 1 || bo(m, i, j) !== 1) fail('S');
+        if (i < j) units.push({ cls: 'disulfide', c: null, atoms: [i, j], cs: [cs[0], cj[0]] });
+      }
       else fail('S');
     }
     if (s === 'N') {
@@ -784,6 +790,16 @@ function nameMolecule(m) {
   units = units.map(u => (u.cls === 'ester' || u.cls === 'amide' || u.cls === 'anhydride') && m.ringAtom.has(u.c) && u.atoms[1] !== undefined && m.rings.some(r => r.includes(u.c) && r.includes(u.atoms[1])) ? { cls: 'keton', c: u.c, atoms: [u.atoms[0]], lacton: true } : u);
   units = units.map(u => u.cls === 'amide' && u.atoms.some(a => m.ringAtom.has(a) && m.el[a] !== 'C') ? { cls: 'keton', c: u.c, atoms: [u.atoms[0]] } : u);
   if (units.some(u => u.atoms.some(a => m.ringAtom.has(a) && m.el[a] !== 'C'))) fail('lacton');
+  if (units.some(u => u.cls === 'sulfonzuur')) { // alkaansulfonzuur: noem het thiol en vervang -thiol door -sulfonzuur (ethaansulfonzuur)
+    if (units.length !== 1) fail('sulfonzuur met andere groepen');
+    const u = units[0], { m: th } = subMol(m, new Set(u.atoms.slice(1)));
+    const rt = nameMolecule(th);
+    if (rt.hoofdgroep !== 'thiol') fail('sulfonzuur met andere groepen');
+    const conv = n => n.endsWith('thiol') ? n.replace(/thiol$/, 'sulfonzuur') : null;
+    const ns = uniqList([rt.voorkeur].concat(rt.aanvaard).map(conv).filter(Boolean));
+    if (!ns.length) fail('sulfonzuur met andere groepen');
+    return Object.assign({}, rt, { voorkeur: ns[0], aanvaard: ns.slice(1), triviaal: [], radicofunctioneel: [], hoofdgroep: null, units, kind: 'sulfonzuur' });
+  }
   const cls = units.map(u => u.cls);
   if (['quat', 'anhydride', 'carboxylaat', 'alcoholaat', 'thiolaat'].some(c => cls.includes(c))) fail('handmatig');
   if (units.some(u => u.cls === 'zuur') && units.some(u => u.cls === 'ester')) { units = units.filter(u => u.cls !== 'ester'); NOTES.add('buiten'); } // zuur gaat voor: de ester wordt voorvoegsel (acetoxy-, methoxycarbonyl-)
@@ -864,6 +880,13 @@ function nameMolecule(m) {
     return { voorkeur: radico(sides, 'sulfide'), aanvaard: [], triviaal: [], radicofunctioneel: [], hoofdgroep: null, stereo: null, r: null, units, prefixen: [], kind: 'sulfide' };
   }
   if (cls.includes('sulfide')) fail('sulfide met andere groepen');
+  if (cls.length === 1 && cls[0] === 'disulfide') { // dimethyldisulfide, ethylmethyldisulfide (oxidatie van thiolen met I2)
+    const u = units[0], blk = new Set(u.atoms);
+    const sides = u.cs.map(c => sideName(m, c, blk)[0]);
+    if (!sides.every(x => RADICO_OK.has(x))) fail('disulfide');
+    return { voorkeur: radico(sides, 'disulfide'), aanvaard: [], triviaal: [], radicofunctioneel: [], hoofdgroep: null, stereo: null, r: null, units, prefixen: [], kind: 'disulfide' };
+  }
+  if (cls.includes('disulfide')) fail('disulfide met andere groepen');
   let am2 = units.filter(u => u.cls === 'amine2');
   /* een hogere hoofdgroep (bv. -OH, C=O) → het (sec./tert.) amine wordt voorvoegsel: (methylamino)-, (dimethylamino)- */
   if (am2.length && units.some(u => PRIO_MAP[u.cls] && u.cls !== 'amine' && u.cls !== 'amine2')) {
@@ -1453,8 +1476,9 @@ function oddGroups(m) {
     if (o === 2 && pair('C', 'N')) out.push('een C=N-binding (imine)');
     if (o === 2 && pair('C', 'S')) out.push('een C=S-binding');
     if (o === 1.5) return; // binding in een aromatische heteroring (pyrazool, isoxazool, ...)
-    const sulfon = i => el(i) === 'S' && m.adj[i].filter(j => el(j) === 'O').length === 3 && m.adj[i].filter(j => el(j) === 'O' && bo(m, i, j) === 2).length === 2 && m.adj[i].length === 4 && m.adj[i].some(j => el(j) === 'C' && m.arom[j]);
+    const sulfon = i => el(i) === 'S' && m.adj[i].filter(j => el(j) === 'O').length === 3 && m.adj[i].filter(j => el(j) === 'O' && bo(m, i, j) === 2).length === 2 && m.adj[i].length === 4 && m.adj[i].some(j => el(j) === 'C');
     if ((pair('O', 'S')) && (sulfon(x) || sulfon(y))) return; // sulfonzuur op benzeen (L9)
+    if (pair('S', 'S') && [x, y].every(i => m.adj[i].length === 2 && m.adj[i].some(j => el(j) === 'C')) && o === 1) return; // disulfide (L7)
     if (pair('N', 'N')) out.push('een N–N-binding');
     if (pair('O', 'O')) out.push('een O–O-binding (peroxide)');
     if (pair('N', 'O') && !(m.chg[x] === 1 || m.chg[y] === 1)) out.push('een N–O-binding');
@@ -1494,6 +1518,8 @@ function uitleg(res) {
   if (kind === 'heteroring') { const hk = r.het; const st2 = ['Stap 1: De ring bevat een ' + ({ O: 'O', S: 'S', N: 'N' }[hk.el]) + '-atoom: een heteroring. De stamnaam is ' + hk.name + (hk.partial ? ' (de volledig onverzadigde ring; de verzadigde plaatsen krijg je met hydro-voorvoegsels zoals 2,3-dihydro' + (hk.n % 2 === 0 && hk.el !== 'N' || hk.el === 'N' && hk.n % 2 ? ', en de "aangeduide waterstof" zoals 2H- of 1H- zegt welk C- of N-atoom geen dubbele binding heeft' : '') + ')' : hk.arom ? ' (aromatische ring met een behouden naam)' : ' (Hantzsch-Widman: ' + ({ O: 'oxa', S: 'thia', N: 'aza' }[hk.el]) + ' + ringgrootte ' + hk.n + ')') + '.', (hk.partial ? 'Stap 2: Nummer vanaf het heteroatoom (= 1). Laagste nummers eerst voor de aangeduide waterstof (2H-, 1H-), dan voor de hoofdgroep, dan voor de hydro-plaatsen en pas daarna voor de voorvoegsels. De hydro-voorvoegsels (bv. 2,3-dihydro) komen vlak vóór de stamnaam en tellen niet mee in de alfabetische volgorde.' : 'Stap 2: Nummer vanaf het heteroatoom (= 1), in de richting die de hoofdgroep en daarna de voorvoegsels de laagste nummers geeft.')];
     if (h) st2.push('Stap 3: De hoofdgroep (' + (KLASSE_NAAM[h] || h) + ') wordt achtervoegsel.'); if (prefs.length) st2.push('Stap ' + (h ? 4 : 3) + ': Voorvoegsels alfabetisch met hun plaatsnummer.');
     st2.push('Let op: heteroringen zitten niet in het stappenplan van de cursus; dit is de IUPAC-naam.'); st2.push('Naam: ' + res.voorkeur + '.'); return st2; }
+  if (kind === 'disulfide') return ['Stap 1: Twee S-atomen aan elkaar, met aan elke kant een koolstofgroep: disulfide (ontstaat bij milde oxidatie van een thiol, bv. met I₂).', 'Stap 2: Noem de twee alkylgroepen alfabetisch (gelijke groepen: di-) en zet "disulfide" erachter, in één woord.', 'Naam: ' + res.voorkeur + '.'];
+  if (kind === 'sulfonzuur') return ['Stap 1: Een –SO₃H-groep op een koolstofketen: sulfonzuur (ontstaat bij sterke oxidatie van een thiol, bv. met HNO₃).', 'Stap 2: Benoem de stof alsof er –SH stond (het thiol) en vervang "thiol" door "sulfonzuur".', 'Naam: ' + res.voorkeur + '.'];
   if (kind === 'sulfide') return ['Stap 1: Een S tussen twee koolstofgroepen: sulfide.', 'Stap 2: Noem de twee alkylgroepen alfabetisch (gelijke groepen: di-) en zet "sulfide" erachter, in één woord.', 'Naam: ' + res.voorkeur + '.'];
   if (kind === 'amine2' && !res.r) return ['Stap 1: N met drie (of twee) gelijke alkylgroepen.', 'Stap 2: Gelijke groepen: di- of tri- + alkyl + amine.', 'Naam: ' + res.voorkeur + '.'];
   if (h) {

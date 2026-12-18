@@ -97,7 +97,7 @@ function overzicht(root) {
 
 /* ---------- syntheseschema (L11): van stofklasse naar stofklasse ---------- */
 const KL_NAAM = { zuur: 'carbonzuur', zuurhalogenide: 'zuurchloride', ester: 'ester', amide: 'amide', nitril: 'nitril', aldehyde: 'aldehyde', keton: 'keton', alcohol: 'alcohol', thiol: 'thiol', amine: 'amine' };
-const KL_ORDE = ['alkaan', 'cycloalkaan', 'alkylbenzeen', 'alkeen', 'alkyn', 'aromaat', 'halogeenalkaan', 'halogeenbenzeen', 'halfacetaal', 'acetaal', 'alcohol', 'alkanolaat / zout', 'ether', 'thiol', 'sulfide', 'aldehyde', 'keton', 'carbonzuur', 'zuurchloride', 'ester', 'amide', 'nitril', 'amine', 'nitroverbinding'];
+const KL_ORDE = ['alkaan', 'cycloalkaan', 'alkylbenzeen', 'alkeen', 'alkyn', 'aromaat', 'halogeenalkaan', 'halogeenbenzeen', 'halfacetaal', 'acetaal', 'alcohol', 'alkanolaat / zout', 'ether', 'thiol', 'sulfide', 'disulfide', 'sulfonzuur', 'aldehyde', 'keton', 'carbonzuur', 'zuurchloride', 'ester', 'amide', 'nitril', 'amine', 'nitroverbinding'];
 const klc = {};
 const PRI = ['zuurchloride', 'ester', 'amide', 'carbonzuur', 'nitril', 'aldehyde', 'keton', 'acetaal', 'halfacetaal', 'alcohol', 'thiol', 'amine'];
 function klasse1(f) {
@@ -108,7 +108,7 @@ function klasse1(f) {
   const gemO = els.some((e, i) => e === 'C' && nO(i) >= 2);
   if (r && r.hoofdgroep && KL_NAAM[r.hoofdgroep]) { const k = KL_NAAM[r.hoofdgroep]; return k === 'alcohol' && gemO ? 'halfacetaal' : k; }
   if (els.includes('N') && g.atoms.some(a => a.el === 'N' && a.charge === 1)) return 'nitroverbinding';
-  if (els.includes('S')) return 'sulfide';
+  if (els.includes('S')) return els.includes('O') ? 'sulfonzuur' : g.bonds.some(b => els[b.a] === 'S' && els[b.b] === 'S') ? 'disulfide' : 'sulfide';
   if (els.includes('O')) return gemO ? 'acetaal' : 'ether';
   if (els.some(e => ['F', 'Cl', 'Br', 'I'].includes(e))) return aro ? 'halogeenbenzeen' : 'halogeenalkaan';
   if (aro) return 'aromaat';
