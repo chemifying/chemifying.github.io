@@ -465,6 +465,41 @@ A.mainGroup = function (groups) { for (const [k, n] of A.PRIO) if (groups[k]) re
 
 A.fmtTime = ms => { const m = Math.round(ms / 60000); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' u ' + (m % 60) + ' min'; };
 A.pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+/*KOFFIE*/
+/* koffieknop: voorlopig enkel een grappige boodschap, nog geen betaling */
+A.koffie = function () {
+  const grappen = {
+    1: ['Eén euro!', 'Daarmee koop je net geen koffie, maar wel een gevoel van verbondenheid. Net als een σ-binding: klein, maar ze houdt alles bij elkaar.'],
+    3: ['Drie euro!', 'Een echte koffie. Zwart en sterk, zoals een tertiair carbokation: stabiel dankzij alles wat errond hangt.'],
+    5: ['Vijf euro!', 'Koffie mét koek. Dat is geen donatie meer, dat is een additiereactie: twee dingen die samen beter zijn.'],
+    10: ['Tien euro!', 'Een volledige ronde voor de hele labobank. Jij bent officieel een katalysator: je versnelt alles en je raakt zelf niet op.']
+  };
+  const kies = n => {
+    const g = grappen[n];
+    A.dialog({ titel: '☕ ' + g[0], html:
+      '<p>' + esc(g[1]) + '</p>' +
+      '<p style="font-size:1.15em;font-weight:700;margin:14px 0">Vergeet nooit wie je lessen gaf toen je zelf nog geen samenvatting had. 😉</p>' +
+      '<p style="color:var(--mute)">Betalen kan nog niet: de koffieautomaat staat nog in de steigers. Je goede bedoeling is genoteerd, en die smaakt ook. Blijf gewoon oefenen, dat is de beste fooi.</p>',
+      knoppen: [{ label: 'Haha, terug naar oefenen', p: true }] });
+  };
+  A.dialog({ titel: '☕ Trakteer op een koffie', html:
+    '<p>Deze site is gratis. Wil je de maker bedanken met een koffie?</p>' +
+    '<div class="row" style="gap:10px;flex-wrap:wrap;margin-top:10px">' +
+    [1, 3, 5, 10].map(n => '<button type="button" class="p" data-eur="' + n + '" style="min-width:72px">€' + n + '</button>').join('') + '</div>',
+    knoppen: [{ label: 'Misschien later' }],
+    onOpen: body => $$('button[data-eur]', body).forEach(b => { b.onclick = () => kies(+b.dataset.eur); }) });
+};
+A.initKoffie = function () {
+  if (document.getElementById('koffie')) return;
+  const b = document.createElement('button');
+  b.type = 'button'; b.id = 'koffie'; b.innerHTML = '<span aria-hidden="true">☕</span> Trakteer op een koffie';
+  b.onclick = A.koffie; document.body.appendChild(b);
+  const zicht = () => { b.hidden = /^#(vraag|tekenblad|toets)/.test(location.hash); }; zicht(); window.addEventListener('hashchange', zicht);
+  const f = document.querySelector('footer .wrap');
+  if (f) { const l = document.createElement('button'); l.type = 'button'; l.className = 'koffie-link'; l.textContent = '☕ Trakteer de maker op een koffie'; l.onclick = A.koffie; f.appendChild(document.createTextNode(' ')); f.appendChild(l); }
+};
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', A.initKoffie); else A.initKoffie();
+/*/KOFFIE*/
 })(window);
 
 /* ---------------- lexicon voor het Tekenblad (veel meer moleculen, enkel naam) ---------------- */
