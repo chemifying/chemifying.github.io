@@ -123,7 +123,7 @@ V.tekenblad = function (main) {
     <div class="row" style="margin-top:10px"><button id="svgB">Opslaan als SVG</button><button id="pngB">Opslaan als PNG</button><button id="colB">Opslaan in mijn verzameling</button></div></div>
   </div>
   <h2>Mijn verzameling</h2><div id="col"></div>`;
-  const ed = Editor.create($('#ed'), { onChange: live, grid: S.settings.raster, confirm: (t, fn) => A.confirm(t, fn, 'Wissen') });
+  const ed = Editor.create($('#ed'), { onChange: live, grid: S.settings.raster, autoTidy: () => A.S.settings.rechttrekken !== false, confirm: (t, fn) => A.confirm(t, fn, 'Wissen') });
   A.tekenEd = ed;
   if (A.tekenGraph) ed.setGraph(A.tekenGraph);
   function live() {
@@ -142,7 +142,6 @@ V.tekenblad = function (main) {
   }
   live();
   const lexReady = () => A.loadLexicon().catch(() => null);
-  lexReady();
   const ezNote = '<p class="mute" style="font-size:14px;margin:.3em 0">Deze C=C kan als Z/E-isomeer (cis/trans) voorkomen: zet (Z)- of (E)- vóór de naam, volgens hoe je de groepen tekent.</p>';
   $('#naam').onclick = async () => {
     const g = ed.getGraph(); const out = $('#out');
@@ -155,21 +154,33 @@ V.tekenblad = function (main) {
       $('#why2').onclick = () => A.showWhy(m.id);
       return;
     }
+    // eigen naamgevingsmotor: benoemt elke tekening met het stappenplan van de cursus
+    const nm = Chem.nameDrawing ? Chem.nameDrawing(g) : { ok: false, reden: '' };
+    if (nm.ok) {
+      const ook = nm.aanvaard.concat(nm.triviaal || [], nm.radicofunctioneel || []);
+      out.innerHTML = '<div class="fb ok"><div class="t">' + esc(nm.voorkeur) + '</div>' + (ook.length ? '<p class="mute" style="margin:.2em 0">Ook juist: ' + ook.map(esc).join(' · ') + '</p>' : '') +
+        '<ol>' + nm.uitleg.map(u => '<li>' + esc(u.replace(/^Stap \d+: /, '')) + '</li>').join('') + '</ol>' +
+        (nm.noot ? '<p class="mute" style="font-size:14px;margin:.3em 0">' + esc(nm.noot) + '</p>' : '') +
+        (nm.nummering ? '<button id="numMine">Toon de nummering op mijn tekening</button>' : '') +
+        '<p class="mute" style="font-size:13px;margin:.5em 0 0">Benoemd door de naamgevingsmotor van de app, met de regels van de cursus. Deze molecule zit niet in de oefenvragen.</p></div>';
+      const nb = $('#numMine'); if (nb) nb.onclick = () => { ed.showNumbers && ed.showNumbers(nm.nummering); };
+      return;
+    }
+    if (hit) {
+      const nm2 = A.prefName(hit.mol).replace(/^\(?[EZ]\)?-|^(cis|trans)-/, '');
+      out.innerHTML = '<div class="fb ok"><div class="t">' + esc(nm2) + '</div>' + ezNote + '</div>';
+      return;
+    }
     out.innerHTML = '<p class="mute">Even zoeken…</p>';
     await lexReady();
     const r = A.findLex(g);
     if (r) {
       const ook = r.n.slice(1).concat(r.t || [], r.r || []);
-      out.innerHTML = '<div class="fb ok"><div class="t">' + esc(r.n[0]) + '</div>' + (ook.length ? '<p class="mute" style="margin:.2em 0">Ook juist: ' + ook.map(esc).join(' · ') + '</p>' : '') + (r.ez ? ezNote : '') + '<p class="mute" style="font-size:14px;margin:.3em 0">Benoemd met dezelfde cursusregels. Deze molecule zit niet in de oefenvragen, daarom is er geen stapsgewijze uitleg.</p></div>';
-      return;
-    }
-    if (hit) {
-      const nm = A.prefName(hit.mol).replace(/^\(?[EZ]\)?-|^(cis|trans)-/, '');
-      out.innerHTML = '<div class="fb ok"><div class="t">' + esc(nm) + '</div>' + ezNote + '</div>';
+      out.innerHTML = '<div class="fb ok"><div class="t">' + esc(r.n[0]) + '</div>' + (ook.length ? '<p class="mute" style="margin:.2em 0">Ook juist: ' + ook.map(esc).join(' · ') + '</p>' : '') + (r.ez ? ezNote : '') + '</div>';
       return;
     }
     const gr = Chem.groups(Chem.prepare(g));
-    out.innerHTML = '<div class="fb half"><div class="t">Niet gevonden</div><p>Deze molecule staat niet in de lijst die de app kent (' + ((A.LEX || []).length + A.M.length).toLocaleString('nl-BE') + ' moleculen), dus ik kan de naam niet met zekerheid geven. Dat gebeurt vooral bij grote of ongewone moleculen.</p><p><b>Herkende groepen:</b> ' + (Object.keys(gr).map(esc).join(', ') || 'geen') + '<br><b>Hoofdgroep volgens de prioriteit:</b> ' + esc(A.mainGroup(gr)) + '</p><p class="mute" style="font-size:14px">Tip: volg het stappenplan in het spiekbriefje.</p></div>';
+    out.innerHTML = '<div class="fb half"><div class="t">Geen naam volgens de cursus</div><p>' + esc(nm.reden || 'Deze structuur valt buiten het stappenplan van de cursus.') + '</p><p><b>Herkende groepen:</b> ' + (Object.keys(gr).map(esc).join(', ') || 'geen') + '<br><b>Hoofdgroep volgens de prioriteit:</b> ' + esc(A.mainGroup(gr)) + '</p><p class="mute" style="font-size:14px">Tip: volg het stappenplan in het spiekbriefje.</p></div>';
   };
   $('#cmp').onclick = () => { const b = $('#cmpBox'); b.hidden = !b.hidden; if (!b.hidden) $('#cmpIn').focus(); };
   const doCmp = async () => {
@@ -181,6 +192,18 @@ V.tekenblad = function (main) {
     const id = A.index[k] || A.index[Chem.loose(Chem.basicNorm(v))];
     let rec = id ? A.byId[id] : null, label = rec ? A.prefName(rec) : '';
     if (!rec) { await lexReady(); const r = A.lexByName(v); if (r) { rec = A.lexRecord(r); label = r.n[0]; } }
+    if (!rec) {
+      // de app benoemt je tekening zelf en vergelijkt met wat je typte
+      const nm = Chem.nameDrawing ? Chem.nameDrawing(g) : { ok: false };
+      if (nm.ok) {
+        const pseudo = { namen: { voorkeur: nm.voorkeur, aanvaard: nm.aanvaard, triviaal: nm.triviaal || [], radicofunctioneel: nm.radicofunctioneel || [] }, fouteNamen: [], stereo: nm.stereo ? { ez: nm.stereo } : null };
+        const c = Chem.checkName(v, pseudo, { strengheid: A.S.settings.strengheid });
+        if (c.status === 'juist') { out.innerHTML = '<div class="fb ok"><div class="t">✓ Je tekening komt overeen met ' + esc(v.trim()) + '</div><p class="mute" style="margin:.2em 0">Volgens de naamgevingsmotor van de app (regels van de cursus).</p></div>'; return; }
+        if (c.status === 'half') { out.innerHTML = '<div class="fb half"><div class="t">Bijna</div><p>' + esc(c.msg || '') + '</p></div>'; return; }
+        out.innerHTML = '<div class="fb half"><div class="t">Je tekening heet volgens de cursusregels: ' + esc(nm.voorkeur) + '</div><p>Wat je typte (' + esc(v.trim()) + ') is niet de naam van je tekening.</p></div>';
+        return;
+      }
+    }
     if (!rec) { out.innerHTML = '<div class="fb half"><div class="t">Naam niet gevonden</div><p>Die naam ken ik niet (of hij is anders gespeld). Ik kan dus niet zeggen of je tekening klopt. Kijk ook naar de plaatsnummers en de schrijfwijze.</p></div>'; return; }
     const needSt = /^\(?[EZ]\)?-|^(cis|trans)-/.test(Chem.basicNorm(v));
     const r = Chem.compareDrawing(g, rec, needSt && !!rec.stereo);
@@ -387,6 +410,7 @@ V.instellingen = function (main) {
    ${chk('leitner', 'Herhaalsysteem (Leitner, 5 bakjes)', 'Wat je fout had, komt vaker terug.')}
    ${chk('adaptief', 'Adaptief niveau per stofklasse', '+1 na 5 juist op rij, −1 na 2 fout op rij (binnen 1–5).')}
    ${chk('raster', 'Rasterpunten in de tekenmodule', '')}
+   ${chk('rechttrekken', 'Tekening automatisch rechttrekken', 'Na elke nieuwe binding of ring zet de tekenmodule je skelet netjes: zigzag met hoeken van 120°, regelmatige ringen, cis/trans blijft behouden.')}
    ${chk('geluid', 'Geluid bij juist/fout', '')}
   </div>
   <div class="panel" style="margin-top:16px"><b>Wat betekent de strengheid?</b><ul style="margin:.4em 0"><li><b>Streng</b> (zoals op het examen): alleen exact de schrijfwijzen van de cursus; trema, komma's en streepjes moeten kloppen.</li><li><b>Normaal</b>: hoofdletters en spaties maken niet uit, trema mag weg; komma i.p.v. streepje is half juist.</li><li><b>Mild</b>: zoals Normaal, en één tikfout in een woord van minstens 5 letters is half juist.</li></ul></div>`;

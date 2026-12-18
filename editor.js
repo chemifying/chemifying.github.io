@@ -72,7 +72,7 @@ function create(root, opts) {
 
   root.innerHTML = `<div class="ed"><div class="tools" role="toolbar" aria-label="Tekengereedschap"></div>
    <div><div class="canvas" tabindex="0" aria-label="Tekenvlak. Klik of sleep om te tekenen."><svg></svg><div class="zoom"><button type="button" data-z="in" aria-label="Inzoomen" title="Inzoomen">+</button><button type="button" data-z="out" aria-label="Uitzoomen" title="Uitzoomen">−</button><button type="button" data-z="fit" aria-label="Passend maken" title="Passend maken">⤢</button></div><div class="info"></div></div>
-   <div class="edbar"><button type="button" data-a="undo" title="Ongedaan maken (Ctrl+Z)">↶ Ongedaan</button><button type="button" data-a="redo" title="Opnieuw (Ctrl+Y)">↷ Opnieuw</button><button type="button" data-a="clean" title="Tekening netjes herschikken">Opschonen</button><button type="button" data-a="grid" title="Rasterpunten aan/uit">Raster</button><button type="button" data-a="clear" title="Alles wissen">Alles wissen</button></div></div></div>`;
+   <div class="edbar"><button type="button" data-a="undo" title="Ongedaan maken (Ctrl+Z)">↶ Ongedaan</button><button type="button" data-a="redo" title="Opnieuw (Ctrl+Y)">↷ Opnieuw</button><button type="button" data-a="clean" title="Tekening netjes rechttrekken: zigzag, 120°, regelmatige ringen">Rechttrekken</button><button type="button" data-a="grid" title="Rasterpunten aan/uit">Raster</button><button type="button" data-a="clear" title="Alles wissen">Alles wissen</button></div></div></div>`;
   const toolsEl = root.querySelector('.tools');
   const canvas = root.querySelector('.canvas');
   const svg = canvas.querySelector('svg');
@@ -89,7 +89,22 @@ function create(root, opts) {
 
   /* ---------- toestand ---------- */
   const snap = () => JSON.stringify(st);
-  function commit(prev) { undo.push(prev); if (undo.length > 200) undo.shift(); redo = []; changed(); }
+  const topo = g => g.atoms.length + '|' + g.atoms.map(a => a.el + (a.charge || '')).join(',') + '|' + g.bonds.map(b => (b.a < b.b ? b.a + '-' + b.b : b.b + '-' + b.a) + ':' + b.o).sort().join(',');
+  function commit(prev, noTidy) {
+    undo.push(prev); if (undo.length > 200) undo.shift(); redo = [];
+    // automatisch rechttrekken als de structuur (niet enkel de positie) veranderde
+    if (!noTidy && opts.autoTidy && opts.autoTidy() && st.bonds.length && typeof Chem.tidy === 'function') {
+      let old = null; try { old = JSON.parse(prev); } catch (e) { }
+      if (!old || topo(old) !== topo(st)) { tidyNow(); }
+    }
+    changed();
+  }
+  function tidyNow() {
+    try {
+      const P = Chem.tidy(st.atoms, st.bonds, st.atoms.map(a => ({ x: a.x, y: a.y })));
+      if (P.length === st.atoms.length && P.every(p => isFinite(p.x) && isFinite(p.y))) P.forEach((p, i) => { st.atoms[i].x = p.x; st.atoms[i].y = p.y; });
+    } catch (e) { /* liever een scheve tekening dan een fout */ }
+  }
   function changed() { draw(); opts.onChange && opts.onChange(); }
   function doUndo() { if (!undo.length) return; redo.push(snap()); st = JSON.parse(undo.pop()); sel.clear(); changed(); }
   function doRedo() { if (!redo.length) return; undo.push(snap()); st = JSON.parse(redo.pop()); sel.clear(); changed(); }
@@ -442,7 +457,7 @@ function create(root, opts) {
     if (a === 'undo') doUndo();
     if (a === 'redo') doRedo();
     if (a === 'grid') { showGrid = !showGrid; draw(); }
-    if (a === 'clean') { const prev = snap(); clean(); commit(prev); fit(); }
+    if (a === 'clean') { const prev = snap(); if (typeof Chem.tidy === 'function') tidyNow(); else clean(); commit(prev, true); fit(); }
     if (a === 'clear') {
       if (st.atoms.length > 3 && opts.confirm) { opts.confirm('Alles wissen?', () => { const prev = snap(); st = { atoms: [], bonds: [] }; commit(prev); }); }
       else { const prev = snap(); st = { atoms: [], bonds: [] }; commit(prev); }
@@ -566,6 +581,16 @@ function create(root, opts) {
     },
     undo: doUndo, redo: doRedo, fit, setTool,
     svgString() { return svg.outerHTML; },
+    showNumbers(num) {
+      if (!num || !num.plaats) return;
+      const prev = snap();
+      const deg = st.atoms.map(() => 0); st.bonds.forEach(b => { deg[b.a]++; deg[b.b]++; });
+      const kept = st.atoms.map((a, i) => i).filter(i => st.atoms[i].el !== 'H' || deg[i] === 0);
+      st.atoms.forEach(a => { delete a.num; });
+      Object.entries(num.plaats).forEach(([k, v]) => { const i = kept[+k]; if (i !== undefined) st.atoms[i].num = v; });
+      commit(prev, true);
+    },
+    screenPos(i) { const a = st.atoms[i]; if (!a) return null; const p = toP(a.x, a.y), r = svg.getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y }; },
     focus() { canvas.focus({ preventScroll: true }); },
     history() { return { undo: undo.length, redo: redo.length }; }
   };

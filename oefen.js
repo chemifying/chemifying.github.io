@@ -263,7 +263,7 @@ function renderQuestion(main, sess, q) {
         if (!cls.some(c => on[c] && A.depOk(c))) dis[t] = (['benz', 'Ph'].includes(t) ? 'Aromaten staan' : (A.ROW[cls[0]] ? A.ROW[cls[0]].naam.replace(/ \(.*$/, '') + ' staan' : 'Deze klasse staat')) + ' uit in je mix';
       });
     }
-    ed = Editor.create($('#ed'), { disabled: dis, grid: A.S.settings.raster, confirm: (t, fn) => A.confirm(t, fn, 'Wissen') });
+    ed = Editor.create($('#ed'), { disabled: dis, grid: A.S.settings.raster, autoTidy: () => A.S.settings.rechttrekken !== false, confirm: (t, fn) => A.confirm(t, fn, 'Wissen') });
     q.ed = ed;
     if (q.graph) ed.setGraph(q.graph);
     $('#clr').onclick = () => { if (!ed.isEmpty()) A.confirm('De hele tekening wissen?', () => ed.clear(), 'Wissen'); };
