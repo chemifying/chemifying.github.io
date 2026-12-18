@@ -7,7 +7,7 @@ const A = G.App, Chem = G.Chem, $ = A.$, $$ = A.$$, esc = A.esc;
 const V = A.views = A.views || {};
 let DATA = null, loading = null;
 const LES = { L1: 'L1 alkanen', L2: 'L2 alkenen en alkynen', L3: 'L3 alcoholen', L4: 'L4 thiolen en ethers', L5: 'L5 aldehyden en ketonen', L6: 'L6 carbonzuren', L7: 'L7 carbonzuurderivaten', L8: 'L8 stikstofverbindingen', L9: 'L9 aromaten' };
-const CAT = { additie: 'additie', eliminatie: 'eliminatie', substitutie: 'substitutie', oxidatie: 'oxidatie', reductie: 'reductie', condensatie: 'condensatie (verestering)', hydrolyse: 'hydrolyse', 'zuur-base': 'zuur-basereactie' };
+const CAT = { additie: 'additie', eliminatie: 'eliminatie', substitutie: 'substitutie', oxidatie: 'oxidatie', reductie: 'reductie', condensatie: 'condensatie (water wordt afgesplitst)', hydrolyse: 'hydrolyse', 'zuur-base': 'zuur-basereactie' };
 
 function load() {
   if (DATA) return Promise.resolve(DATA);
