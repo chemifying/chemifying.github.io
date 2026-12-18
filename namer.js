@@ -141,7 +141,8 @@ function oxyName(r) { // alkyl → alkoxy
   const u = unwrap(r);
   const short = { methyl: 'methoxy', ethyl: 'ethoxy', propyl: 'propoxy', butyl: 'butoxy', isopropyl: 'isopropoxy', isobutyl: 'isobutoxy', 'sec-butyl': 'sec-butoxy', 'tert-butyl': 'tert-butoxy', fenyl: 'fenoxy' };
   if (short[u]) return short[u];
-  return wrap(u + 'oxy');
+  if (/(meth|eth|prop|but)yl$/.test(u) && !/cyclo[a-z]*yl$/.test(u) && !/[)\]}]yl$/.test(u)) return wrap(u.replace(/yl$/, 'oxy')); // 2-chloorethoxy, 3-methylbutoxy
+  return /[\d(\[{]/.test(u) ? wrap(wrap(u) + 'oxy') : wrap(u + 'oxy');
 }
 function complexSubst(m, atoms, attach, depth) {
   if (depth > 6) return null;
@@ -157,7 +158,7 @@ function complexSubst(m, atoms, attach, depth) {
   if (el === 'O' || el === 'S') {
     const o = nbs(attach); if (o.length !== 1 || m.el[o[0]] !== 'C' || bo(m, attach, o[0]) !== 1) return null;
     const [, r] = sub(o[0], attach); if (!r) return null;
-    return el === 'O' ? oxyName(r) : wrap(unwrap(r) + 'thio');
+    return el === 'O' ? oxyName(r) : /[\d(\[{]/.test(unwrap(r)) ? wrap(wrap(unwrap(r)) + 'thio') : wrap(unwrap(r) + 'thio');
   }
   if (el === 'N' && !m.chg[attach]) {
     const o = nbs(attach); if (o.some(j => m.el[j] !== 'C' || bo(m, attach, j) !== 1)) return null;
@@ -992,6 +993,7 @@ function hetKind(m, ring) {
   const het = ring.filter(i => m.el[i] !== 'C');
   if (het.length !== 1) fail('meerdere heteroatomen in ring');
   const n = ring.length, X = het[0], el = m.el[X];
+  if (m.chg[X] || ((el === 'O' || el === 'S') && m.adj[X].length !== 2) || (el === 'N' && m.adj[X].some(j => !ring.includes(j) && bo(m, X, j) !== 1))) fail('heteroatoom met te veel bindingen');
   const ringBonds = ring.map((a, k) => bo(m, a, ring[(k + 1) % n]));
   const dbl = ringBonds.filter(b => b === 2).length, aro = ringBonds.filter(b => b === 1.5).length;
   let typ = null;
@@ -1398,6 +1400,7 @@ function uitleg(res) {
 }
 
 const REDEN = {
+  'heteroatoom met te veel bindingen': 'Het O- of S-atoom in de ring heeft nog een extra binding. Een neutraal O of S heeft maar twee bindingen; zo’n structuur bestaat niet als gewone stof.',
   'lacton': 'Er zit een C=O naast het heteroatoom in de ring (lacton, lactam of cyclisch anhydride). Die ringen hebben eigen namen buiten de cursus; de app geeft hier geen naam.',
   'meerdere heteroatomen in ring': 'De ring bevat meer dan één heteroatoom (bv. morfoline, piperazine, oxazool). Die namen vallen buiten de cursus; de app benoemt enkel ringen met één O, S of N.',
   'gedeeltelijk onverzadigde heteroring': 'De heteroring is gedeeltelijk onverzadigd (bv. dihydrofuraan). Die namen (met hydro-voorvoegsels en aangeduide waterstof) vallen buiten de cursus.',
