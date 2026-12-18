@@ -230,7 +230,7 @@ function renderQuestion(main, sess, q) {
     if (q.sub === 'naam') body = `<div class="q"><div><div class="molbox">${A.molView(m)}</div></div><div><p style="margin-top:0">${prompt}</p><div class="choice" style="grid-template-columns:1fr" role="group" aria-label="Keuzes">${q.opts.map((o, i) => `<button type="button" data-c="${i}"><span class="k">${i + 1}</span><span>${esc(o)}</span></button>`).join('')}</div><div class="row" style="margin-top:10px" id="btns"></div><div id="hintArea"></div><div id="fbArea" aria-live="polite"></div></div></div>`;
     else body = `<p style="margin:0">${prompt}</p><p class="big">${esc(q.shown)}</p><div class="choice" role="group" aria-label="Keuzes">${q.opts.map((id, i) => `<button type="button" data-c="${i}" aria-label="Structuur ${i + 1}"><span class="k">${i + 1}</span><span class="mb">${A.molSvg(A.byId[id], { aria: 'Structuur ' + (i + 1) })}</span></button>`).join('')}</div><div class="row" style="margin-top:10px" id="btns"></div><div id="hintArea"></div><div id="fbArea" aria-live="polite"></div>`;
   }
-  main.innerHTML = head(sess, q) + body;
+  main.innerHTML = '<h1 class="sr">' + (sess.toets ? 'Toets' : 'Oefenen') + ': ' + esc(A.MODENAAM[q.mode] || '') + '</h1>' + head(sess, q) + body;
   $('#stopBtn').onclick = () => {
     if (sess.toets) A.confirm('De toets stoppen? Je kan later verdergaan vanaf het startscherm.', () => { A.sess = null; A.updateHeader(); location.hash = '#oefenen'; }, 'Stoppen');
     else if (sess.i > 0) A.finishSession(); else A.endSession();

@@ -81,7 +81,7 @@ function create(root, opts) {
   function renderTools() {
     toolsEl.innerHTML = TOOLGROUPS.map(([g, list]) => `<div class="tg"><span class="lbl">${g}</span>${list.map(([id, l, tip]) => {
       const dis = disabled[id];
-      return `<button type="button" data-t="${id}" aria-pressed="${tool === id}" title="${Chem.esc(dis ? dis : tip)}" aria-label="${Chem.esc(tip)}"${dis ? ' disabled' : ''}>${l}</button>`;
+      return `<button type="button" data-t="${id}" aria-pressed="${tool === id}" title="${Chem.esc(dis ? dis : tip)}" aria-label="${Chem.esc(/[A-Za-z]/.test(l) && !new RegExp('(^|[^A-Za-z])' + l.replace(/[^A-Za-z]/g, '') + '([^a-z]|$)').test(tip) ? l + ': ' + tip : tip)}"${dis ? ' disabled' : ''}>${l}</button>`;
     }).join('')}</div>`).join('');
   }
   toolsEl.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b || b.disabled) return; setTool(b.dataset.t); });

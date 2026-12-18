@@ -273,7 +273,7 @@ function spiek(root, tab, q, inSide) {
       body.innerHTML = '<p class="mute">' + (n ? n + ' treffer' + (n > 1 ? 's' : '') + ' voor "' + esc(qq) + '"' : 'Niets gevonden voor "' + esc(qq) + '".') + '</p>' + tmp.innerHTML;
       $$('[role=tab]', root).forEach(b => b.setAttribute('aria-selected', 'false'));
     } else {
-      body.innerHTML = tabHtml(t);
+      body.innerHTML = '<h2 class="sr">' + esc((TABS.find(x => x[0] === t) || [, t])[1]) + '</h2>' + tabHtml(t);
       $$('[role=tab]', root).forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
     }
   };
