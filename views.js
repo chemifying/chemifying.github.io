@@ -444,7 +444,7 @@ V.dev = function (main) {
 };
 
 /* ================= router en opstart ================= */
-const SCREENS = ['oefenen', 'mix', 'tekenblad', 'spiekbriefje', 'resultaten', 'instellingen', 'vraag', 'dev', 'toetsklaar', 'klaar'];
+const SCREENS = ['oefenen', 'mix', 'tekenblad', 'spiekbriefje', 'eigenschappen', 'resultaten', 'instellingen', 'vraag', 'dev', 'toetsklaar', 'klaar'];
 A.route = function () {
   const h = (location.hash || '#oefenen').slice(1).split('/');
   let scr = SCREENS.includes(h[0]) ? h[0] : 'oefenen';
@@ -457,7 +457,7 @@ A.route = function () {
   try { V[scr](main, h[1]); }
   catch (e) { console.error(e); main.innerHTML = '<div class="fb bad"><div class="t">Er ging iets mis op dit scherm</div><p>' + esc(e.message) + '</p><p><a href="#oefenen">Terug naar het startscherm</a></p></div>'; }
   if (scr !== 'vraag') G.scrollTo(0, 0);
-  document.title = (scr === 'vraag' ? 'Vraag' : scr[0].toUpperCase() + scr.slice(1)) + ' – Nomenclatuur oefenen';
+  document.title = (scr === 'vraag' ? 'Vraag' : scr === 'eigenschappen' ? 'Fysische eigenschappen' : scr[0].toUpperCase() + scr.slice(1)) + ' – Nomenclatuur oefenen';
 };
 
 function keys(e) {

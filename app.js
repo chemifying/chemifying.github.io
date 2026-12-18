@@ -494,7 +494,7 @@ A.initKoffie = function () {
   const b = document.createElement('button');
   b.type = 'button'; b.id = 'koffie'; b.innerHTML = '<span aria-hidden="true">☕</span> Trakteer op een koffie';
   b.onclick = A.koffie; document.body.appendChild(b);
-  const zicht = () => { b.hidden = /^#(vraag|tekenblad|toets)/.test(location.hash); }; zicht(); window.addEventListener('hashchange', zicht);
+  const zicht = () => { b.hidden = /^#(vraag|tekenblad|toets|eigenschappen\/oefenen)/.test(location.hash); }; zicht(); window.addEventListener('hashchange', zicht);
   const f = document.querySelector('footer .wrap');
   if (f) { const l = document.createElement('button'); l.type = 'button'; l.className = 'koffie-link'; l.textContent = '☕ Trakteer de maker op een koffie'; l.onclick = A.koffie; f.appendChild(document.createTextNode(' ')); f.appendChild(l); }
 };
