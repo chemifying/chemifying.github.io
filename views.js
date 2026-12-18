@@ -399,7 +399,7 @@ V.instellingen = function (main) {
   const chk = (key, label, help) => `<label class="card" style="display:flex;gap:12px;align-items:flex-start"><input type="checkbox" data-chk="${key}" ${s[key] ? 'checked' : ''} style="width:22px;height:22px;margin-top:3px"><span><b>${label}</b>${help ? '<br><span class="mute" style="font-size:14px">' + help + '</span>' : ''}</span></label>`;
   main.innerHTML = `<h1>Instellingen</h1><div class="grid2">
    ${seg('strengheid', [['streng', 'Streng'], ['normaal', 'Normaal'], ['mild', 'Mild']], 'Strengheid van het nakijken')}
-   ${seg('notatie', [['cursus', 'Zoals de cursus (2-butanol)'], ['nieuw', 'Nieuwe IUPAC (butaan-2-ol)']], 'Voorkeursnaam die getoond wordt')}
+   ${seg('notatie', [['cursus', 'Zoals de cursus (2‑butanol)'], ['nieuw', 'Nieuwe IUPAC (butaan‑2‑ol)']], 'Voorkeursnaam die getoond wordt')}
    ${seg('weergave', [['skelet', 'Skelet'], ['half', 'Halfstructuur'], ['random', 'Willekeurig']], 'Weergave van de structuur')}
    ${seg('thema', [['licht', 'Licht'], ['donker', 'Donker'], ['systeem', 'Systeem']], 'Donkere modus')}
    ${seg('groot', [['false', 'Normaal'], ['true', 'Groot']], 'Lettergrootte')}
