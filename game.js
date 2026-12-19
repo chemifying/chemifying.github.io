@@ -72,8 +72,50 @@ Game.MEDALS = [
   ['reactor', '⚗️', 'Reactor', '25 reactievragen juist'],
   ['ontdekker', '🧊', 'Ontdekker', '10 moleculen bekeken in 3D'],
   ['allround', '🧭', 'Allrounder', 'In elk hoofdstuk (L1–L9) minstens 5 juist'],
-  ['master', '🧪', 'Chemie Master', 'Alle hoofdstukken L1–L9 beheerst (≥ 85 %)']
+  ['master', '🧪', 'Chemie Master', 'Alle hoofdstukken L1–L9 beheerst (≥ 85 %)'],
+  ['goudliga', '🏅', 'Gouden week', 'Bereik de rang Goud in de weekcompetitie'],
+  ['kristal', '💎', 'Kristalhelder', 'Bereik de rang Kristal in de weekcompetitie']
 ];
+
+/* ---------- weekcompetitie: rangen die elke week opnieuw beslist worden ----------
+   Elke week (maandag 00:00) start je met 0 week-XP. Haal je de promotiegrens, dan stijg je één rang.
+   Haal je de behoudgrens niet, dan zak je één rang. Een week helemaal niet oefenen = één rang zakken. */
+Game.LEAGUES = [
+  // naam, kleur 1, kleur 2, promotie (week-XP), behoud (week-XP)
+  ['Brons', '#c07a3f', '#7a4520', 80, 0],
+  ['Zilver', '#d7dce4', '#8b93a1', 140, 40],
+  ['Goud', '#ffd54a', '#c7901a', 210, 70],
+  ['Platina', '#7ff0dc', '#1f9e8c', 290, 100],
+  ['Diamant', '#9fd3ff', '#3b74e0', 380, 140],
+  ['Kristal', '#f0b8ff', '#9a4fe0', 480, 180],
+  ['Plasma', '#ff9a7a', '#e0245e', Infinity, 230]
+];
+Game.weekKey = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return Game.dayKey(d.getTime()); };
+Game.weekEnd = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 7); return d.getTime(); };
+const weeksBetween = (a, b) => { const p = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).getTime(); }; return Math.round((p(b) - p(a)) / (7 * 864e5)); };
+Game.league = function (st, t) {
+  if (!st.lg) st.lg = { tier: 0, week: Game.weekKey(t), xp: 0, best: 0, hist: [] };
+  return st.lg;
+};
+/* sluit afgelopen weken af; geeft {van, naar, xp, uitslag} terug voor de laatst afgesloten week, of null */
+Game.settle = function (st, t) {
+  const lg = Game.league(st, t), cur = Game.weekKey(t);
+  if (lg.week === cur) return null;
+  const n = weeksBetween(lg.week, cur);
+  if (n <= 0) { lg.week = cur; return null; }
+  const van = lg.tier; let last = null;
+  for (let i = 0; i < Math.min(n, 12); i++) {
+    const xp = i === 0 ? lg.xp : 0, L = Game.LEAGUES[lg.tier];
+    let r = 'blijft';
+    if (xp >= L[3] && lg.tier < Game.LEAGUES.length - 1) { lg.tier++; r = 'stijgt'; }
+    else if (lg.tier > 0 && xp < L[4]) { lg.tier--; r = 'zakt'; }
+    last = { week: i === 0 ? lg.week : null, xp, uitslag: r };
+    if (i === 0) { lg.hist.push({ w: lg.week, xp, tier: van, r }); if (lg.hist.length > 26) lg.hist.shift(); }
+  }
+  lg.best = Math.max(lg.best, lg.tier);
+  lg.week = cur; lg.xp = 0;
+  return { van, naar: lg.tier, xp: last.xp, uitslag: lg.tier > van ? 'stijgt' : lg.tier < van ? 'zakt' : 'blijft', weken: n };
+};
 
 Game.fresh = function () {
   return { v: 1, xp: 0, streak: 0, juist: 0, days: [], xpDay: {}, rec: { reeks: 0, dagXp: 0, toets: 0 }, chap: {}, cls: {}, modes: {}, medals: {}, daily: { last: null, streak: 0, best: 0, n: 0, ok: 0, hist: {} }, mol: 0, rx: 0, v3d: [] };
@@ -82,6 +124,7 @@ Game.fresh = function () {
 function addXp(st, xp, t) {
   if (!xp) return;
   st.xp += xp;
+  Game.league(st, t).xp += xp;
   const k = Game.dayKey(t);
   st.xpDay[k] = (st.xpDay[k] || 0) + xp;
   st.rec.dagXp = Math.max(st.rec.dagXp, st.xpDay[k]);
@@ -93,6 +136,7 @@ function give(st, id, out, t) { if (!st.medals[id]) { st.medals[id] = t || Date.
 /* verwerk één gebeurtenis; geeft {xp, medals:[ids], levelUp} terug */
 Game.award = function (st, ev) {
   const t = ev.t || Date.now();
+  const lgRes = Game.settle(st, t);
   const before = Game.levelOf(st.xp).level;
   const out = []; let xp = 0;
   if (ev.kind === 'vraag') {
@@ -144,10 +188,12 @@ Game.award = function (st, ev) {
     if (st.v3d.length >= 10) give(st, 'ontdekker', out, t);
   }
   addXp(st, xp, t);
+  if (Game.league(st, t).tier >= 2) give(st, 'goudliga', out, t);
+  if (Game.league(st, t).tier >= 5) give(st, 'kristal', out, t);
   const streakDays = Game.dayStreak(st.days, t);
   if (streakDays >= 3) give(st, 'dag3', out, t);
   if (streakDays >= 7) give(st, 'dag7', out, t);
-  return { xp, medals: out, levelUp: Game.levelOf(st.xp).level > before };
+  return { xp, medals: out, levelUp: Game.levelOf(st.xp).level > before, league: lgRes };
 };
 
 /* bestaande geschiedenis (van vóór de gamification) eenmalig omzetten, zonder meldingen */
@@ -213,6 +259,37 @@ function showMedal(html) {
   next();
 }
 A.medalInfo = id => Game.MEDALS.find(m => m[0] === id);
+
+/* ---------- weekcompetitie in de pagina ---------- */
+let lgUid = 0;
+A.leagueBadge = function (tier, size, extra) {
+  const L = Game.LEAGUES[tier] || Game.LEAGUES[0], id = 'lgb' + (++lgUid), sz = size || 64;
+  const gems = tier >= 4; // vanaf Diamant: facetten + glans
+  return `<svg class="lgb t${tier}${extra ? ' ' + extra : ''}" viewBox="0 0 64 72" width="${sz}" height="${Math.round(sz * 72 / 64)}" role="img" aria-label="Rang ${L[0]}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${L[1]}"/><stop offset="1" stop-color="${L[2]}"/></linearGradient><linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="${id}c"><path d="M32 3l26 15v30L32 63 6 48V18z"/></clipPath></defs>
+   <path d="M32 3l26 15v30L32 63 6 48V18z" fill="url(#${id})" stroke="${L[2]}" stroke-width="2.5" stroke-linejoin="round"/>
+   <path d="M32 11l19 11v22L32 55 13 44V22z" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.5" stroke-linejoin="round"/>
+   ${gems ? `<path d="M13 22l19 9 19-9M32 31v24" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.2"/>` : ''}
+   <g fill="#fff" fill-opacity=".95">${Array.from({ length: tier + 1 }, (_, i) => { const a = -Math.PI / 2 + (i - tier / 2) * 0.42; return `<circle cx="${32 + Math.cos(a) * 17}" cy="${37 + Math.sin(a) * 17}" r="2.3"/>`; }).join('')}</g>
+   <text x="32" y="43" text-anchor="middle" style="font-family:var(--font-h);font-weight:700;font-size:17px" fill="#fff" stroke="${L[2]}" stroke-width=".6" paint-order="stroke">${L[0][0]}</text>
+   <g clip-path="url(#${id}c)"><rect class="shine" x="-40" y="0" width="28" height="72" fill="url(#${id}s)" transform="skewX(-20)"/></g>
+   ${tier >= 6 ? '<g class="orbit" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1.2"><ellipse cx="32" cy="36" rx="30" ry="9"/><circle cx="62" cy="36" r="2.4" fill="#fff"/></g>' : ''}
+  </svg>`;
+};
+A.leagueInfo = function () {
+  const st = A.game(), lg = Game.league(st, Date.now()), L = Game.LEAGUES[lg.tier];
+  const end = Game.weekEnd(Date.now()), left = end - Date.now();
+  const dagen = Math.floor(left / 864e5), uren = Math.floor(left / 36e5) % 24;
+  return { st, lg, L, naam: L[0], promo: L[3], behoud: L[4], xp: lg.xp, top: lg.tier === Game.LEAGUES.length - 1, resttekst: dagen ? dagen + ' d ' + uren + ' u' : uren + ' u ' + Math.floor(left / 6e4) % 60 + ' min' };
+};
+A.leagueCheck = function () {
+  const st = A.game(), r = Game.settle(st, Date.now());
+  if (!r) return;
+  A.save();
+  const L = Game.LEAGUES[r.naar];
+  const txt = r.uitslag === 'stijgt' ? `Promotie! Je stijgt naar <b>${L[0]}</b>.` : r.uitslag === 'zakt' ? `Je zakt naar <b>${L[0]}</b>${r.weken > 1 ? ' (je oefende ' + (r.weken - 1) + ' week niet)' : ''}. Pak je rang deze week terug!` : `Je blijft in <b>${L[0]}</b>. Nieuwe week, nieuwe kansen.`;
+  showMedal('<span class="m" aria-hidden="true">' + A.leagueBadge(r.naar, 40) + '</span><span><b>Weekcompetitie</b><br><span class="mute">' + txt + '</span></span>');
+  if (r.uitslag === 'stijgt') A.burst(null, 40);
+};
 /* centrale ingang: elke module meldt hier een gebeurtenis */
 A.onGame = function (ev, anchor) {
   const st = A.game();
@@ -220,6 +297,7 @@ A.onGame = function (ev, anchor) {
   A.save();
   if (r.xp) floatXp(r.xp, anchor);
   r.medals.forEach(id => { const m = A.medalInfo(id); if (m) showMedal('<span class="m" aria-hidden="true">' + m[1] + '</span><span><b>Medaille: ' + A.esc(m[2]) + '</b><br><span class="mute">' + A.esc(m[3]) + '</span></span>'); });
+  if (r.league) { const L = Game.LEAGUES[r.league.naar]; showMedal('<span class="m" aria-hidden="true">' + A.leagueBadge(r.league.naar, 40) + '</span><span><b>Nieuwe week</b><br><span class="mute">Je rang is nu ' + L[0] + '.</span></span>'); }
   if (r.levelUp) { const L = Game.levelOf(st.xp); showMedal('<span class="m" aria-hidden="true">⬆️</span><span><b>Level ' + L.level + '!</b><br><span class="mute">Je bent nu ' + A.esc(L.titel) + '.</span></span>'); A.burst(null, 34); }
   A.updateLevel();
   return r;

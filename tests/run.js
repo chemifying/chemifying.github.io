@@ -141,6 +141,39 @@ if (ctx.Mol3D) {
   t('3D', 'geen atomen op elkaar in een grote molecule', minD > 0.75, minD.toFixed(2));
 }
 
+/* 8b. Weekcompetitie */
+if (ctx.Game) {
+  const Gm = ctx.Game, D = 864e5;
+  const mon = new Date(2026, 11, 14, 10).getTime(); // maandag 14 dec 2026
+  t('liga', 'weekKey: maandag = zelfde week als zondag erna', Gm.weekKey(mon) === Gm.weekKey(mon + 6 * D + 3 * 3600e3));
+  t('liga', 'weekKey: volgende maandag = nieuwe week', Gm.weekKey(mon) !== Gm.weekKey(mon + 7 * D));
+  t('liga', 'weekEnd ligt op maandag 00:00', new Date(Gm.weekEnd(mon)).getDay() === 1 && new Date(Gm.weekEnd(mon)).getHours() === 0);
+  let st = Gm.fresh();
+  for (let i = 0; i < 9; i++) Gm.award(st, { kind: 'vraag', status: 'juist', pts: 10, t: mon + i * 60e3 });
+  t('liga', 'week-XP telt mee', st.lg.xp === 90, st.lg.xp);
+  let r = Gm.settle(st, mon + 7 * D);
+  t('liga', 'promotie Brons → Zilver bij 90 XP', r && r.uitslag === 'stijgt' && st.lg.tier === 1);
+  t('liga', 'week-XP reset na afsluiten', st.lg.xp === 0);
+  Gm.award(st, { kind: 'vraag', status: 'juist', pts: 50, t: mon + 8 * D });
+  r = Gm.settle(st, mon + 14 * D);
+  t('liga', 'behoud in Zilver bij 50 XP (grens 40)', r.uitslag === 'blijft' && st.lg.tier === 1);
+  Gm.award(st, { kind: 'vraag', status: 'juist', pts: 10, t: mon + 15 * D });
+  r = Gm.settle(st, mon + 21 * D);
+  t('liga', 'zakken onder behoudgrens', r.uitslag === 'zakt' && st.lg.tier === 0);
+  t('liga', 'Brons zakt nooit lager', (Gm.settle(st, mon + 35 * D), st.lg.tier === 0));
+  st = Gm.fresh(); st.lg = { tier: 4, week: Gm.weekKey(mon), xp: 0, best: 4, hist: [] };
+  Gm.settle(st, mon + 21 * D);
+  t('liga', '3 weken niets gedaan = 3 rangen zakken', st.lg.tier === 1, st.lg.tier);
+  st = Gm.fresh(); st.lg = { tier: 6, week: Gm.weekKey(mon), xp: 999, best: 6, hist: [] };
+  Gm.settle(st, mon + 7 * D);
+  t('liga', 'Plasma is de top (geen hogere rang)', st.lg.tier === 6);
+  st = Gm.fresh(); st.lg = { tier: 1, week: Gm.weekKey(mon), xp: 0, best: 1, hist: [] };
+  Gm.award(st, { kind: 'vraag', status: 'juist', pts: 200, t: mon });
+  Gm.settle(st, mon + 7 * D);
+  t('liga', 'medaille Gouden week bij Goud', st.lg.tier === 2 && (Gm.award(st, { kind: 'vraag', status: 'juist', pts: 1, t: mon + 7 * D + 1 }), !!st.medals.goudliga));
+  t('liga', 'drempels stijgen per rang', Gm.LEAGUES.every((L, i) => i === 0 || (L[4] > Gm.LEAGUES[i - 1][4] && (L[3] > Gm.LEAGUES[i - 1][3] || !isFinite(L[3])))));
+}
+
 /* 9. Reacties en lexicon: geldige gegevens */
 const RX = json('reacties.json');
 t('reacties', '367+ reacties geladen', RX.length >= 300);

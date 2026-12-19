@@ -19,3 +19,30 @@ header::after{content:"";display:block;height:4px;background:linear-gradient(90d
 @media(prefers-reduced-motion:no-preference){.score.hot span:last-child{display:inline-block;animation:flick 1.1s ease-in-out infinite alternate}}
 @keyframes flick{from{transform:scale(1) rotate(-2deg)}to{transform:scale(1.12) rotate(2deg)}}
 @media(max-width:400px){.goal{width:38px;height:38px}.goal svg{width:26px;height:29px}}
+/* weekcompetitie */
+.league{padding:20px;position:relative;overflow:hidden}
+.league .lg-top{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.lg-name{display:block;font-family:var(--font-h);font-size:30px;line-height:1.1;margin:2px 0 8px;background:linear-gradient(90deg,var(--c1),var(--c2));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 0 light-dark(rgba(0,0,0,.25),rgba(0,0,0,.6)))}
+.league.compact .lg-name{font-size:24px}
+.lg-bar{position:relative;height:12px;border-radius:999px;background:var(--panel);overflow:visible}
+.lg-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#22d3ee,#8b5cf6,#ec4899);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.lg-bar .hold{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--ink);opacity:.55}
+.lg-ladder{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.lg-ladder li{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;color:var(--mute);padding:6px 0;border-radius:12px}
+.lg-ladder li.cur{background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--ink);font-weight:700}
+.lg-ladder li.lock svg{filter:grayscale(1);opacity:.4}
+.lg-ladder li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.lg-hist{margin:.3em 0 0;padding-left:1.1em;font-size:14px}
+.lg-hist .stijgt{color:#16a34a}.lg-hist .zakt{color:#dc2626}
+.lgb{flex:none;overflow:visible}
+.lgb.big{filter:drop-shadow(0 8px 16px light-dark(rgba(60,50,140,.25),rgba(0,0,0,.6)))}
+@media(prefers-reduced-motion:no-preference){
+ .lgb.big .shine{animation:lgshine 3.6s ease-in-out infinite}
+ .lgb.big.t4,.lgb.big.t5,.lgb.big.t6{animation:lgfloat 4s ease-in-out infinite}
+ .lgb .orbit{transform-origin:32px 36px;animation:lgorb 5s linear infinite}
+}
+@keyframes lgshine{0%,55%{transform:skewX(-20deg) translateX(0)}100%{transform:skewX(-20deg) translateX(130px)}}
+@keyframes lgfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes lgorb{to{transform:rotate(360deg)}}
+.medal-toast .m svg{display:block}
+@media(max-width:560px){.lg-ladder li span{font-size:9.5px}.lg-name{font-size:24px}}

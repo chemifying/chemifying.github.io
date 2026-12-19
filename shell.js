@@ -86,6 +86,7 @@ let last = null;
 A.afterRoute = function (scr) {
   closeAll();
   markCurrent();
+  if (A.leagueCheck) try { A.leagueCheck(); } catch (e) { console.error(e); }
   if (A.updateLevel) A.updateLevel();
   const main = $('#main');
   if (scr !== last && scr !== 'vraag' && !reduced() && main) {
