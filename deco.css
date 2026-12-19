@@ -52,3 +52,21 @@ a.iconbtn{text-decoration:none;color:var(--ink);background:var(--surface);border
 a.iconbtn[aria-current=page]{border-color:var(--acc)}
 @media(min-width:1181px){nav .nav-m{display:none}}
 @media(max-width:1180px){.nav-d{display:none!important}}
+/* account */
+.accbtn{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:4px 12px 4px 5px;border-radius:999px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-sm);font-weight:600;font-size:14px;color:var(--ink)}
+.accbtn .av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--panel);font-size:15px}
+.accbtn.in .av{background:linear-gradient(135deg,#22d3ee,#8b5cf6);color:#fff;font-weight:800}
+.accbtn .nm{max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.accbtn{padding:4px}.accbtn .nm{display:none}
+.banner.guest{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.banner.guest button{min-height:36px;padding:4px 12px}
+.acc-tabs [aria-selected=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.klas{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
+.klas li{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:10px;background:var(--panel)}
+.klas li.me{outline:2px solid var(--acc)}
+.klas .pos{width:2ch;text-align:right;font-weight:800;font-family:var(--font-h)}
+.klas .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* logo: niet afsnijden (staartjes van y en g) en niet laten krimpen */
+header .logo{flex:none}
+.logo .lt{display:inline-block;line-height:1.4;padding:.05em .06em .3em 0;margin:-.05em 0 -.3em}
+@media(max-width:420px){.cloud #themeBtn{display:none}}

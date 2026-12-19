@@ -127,6 +127,13 @@ A.load = function () {
   A.S = st;
   return st;
 };
+/* andere opslag overnemen (bv. uit een account) */
+A.adopt = function (x) {
+  const st = merge(defaults(), x || {});
+  A.ROWS.forEach(r => { if (!(r.id in st.mix.on)) st.mix.on[r.id] = r.def; if (!(r.id in st.mix.rol)) st.mix.rol[r.id] = 'beide'; });
+  A.S = st; A.sess = null; A.save(true);
+  return st;
+};
 let saveTimer = null;
 A.save = function (now) {
   if (A.memOnly) return;

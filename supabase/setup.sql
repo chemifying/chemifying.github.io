@@ -109,18 +109,18 @@ end $$;
 
 create or replace function public.chem_load(p_token uuid) returns json
 language plpgsql security definer set search_path = public, extensions as $$
-declare id uuid := chem_session(p_token); a chem_accounts;
+declare v_id uuid := chem_session(p_token); a chem_accounts;
 begin
-  if id is null then return json_build_object('ok', false, 'fout', 'sessie'); end if;
-  select * into a from chem_accounts where chem_accounts.id = id;
+  if v_id is null then return json_build_object('ok', false, 'fout', 'sessie'); end if;
+  select * into a from chem_accounts where chem_accounts.id = v_id;
   return json_build_object('ok', true, 'naam', a.naam, 'data', a.data, 'updated', a.updated_at);
 end $$;
 
 create or replace function public.chem_save(p_token uuid, p_data jsonb, p_xp int, p_week text, p_week_xp int, p_tier int) returns json
 language plpgsql security definer set search_path = public, extensions as $$
-declare id uuid := chem_session(p_token);
+declare v_id uuid := chem_session(p_token);
 begin
-  if id is null then return json_build_object('ok', false, 'fout', 'sessie'); end if;
+  if v_id is null then return json_build_object('ok', false, 'fout', 'sessie'); end if;
   if pg_column_size(p_data) > 600000 then return json_build_object('ok', false, 'fout', 'groot'); end if;
   if p_week !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then return json_build_object('ok', false, 'fout', 'week'); end if;
   update chem_accounts set data = p_data,
@@ -129,7 +129,7 @@ begin
     week_xp = greatest(0, least(p_week_xp, 20000)),
     tier = greatest(0, least(p_tier, 6)),
     updated_at = now()
-   where chem_accounts.id = id;
+   where chem_accounts.id = v_id;
   return json_build_object('ok', true);
 end $$;
 
