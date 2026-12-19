@@ -14,6 +14,8 @@ const ok = (c, msg) => { if (c) pass++; else { fail++; console.log('MISLUKT: ' +
 
 for (const [label, vp] of [['computer', { width: 1366, height: 900 }], ['gsm', { width: 375, height: 740, isMobile: true, hasTouch: true }]]) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: !!vp.isMobile, hasTouch: !!vp.hasTouch });
+  // zonder online accounts testen (de echte server is in de testomgeving niet bereikbaar)
+  await ctx.route('**/config.js*', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CHEM_CLOUD = { url: "", key: "" };' }));
   const page = await ctx.newPage();
   page.on('console', m => { if (m.type() === 'error') { fail++; console.log(`[${label}] console.error: ${m.text()}`); } });
   page.on('pageerror', e => { fail++; console.log(`[${label}] pageerror: ${e.message}`); });
