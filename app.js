@@ -102,7 +102,7 @@ function defaults() {
     v: 1,
     settings: { strengheid: 'normaal', notatie: 'cursus', label: true, weergave: 'skelet', hintKost: true, geluid: false, thema: 'systeem', groot: false, leitner: true, spiekHint: true, adaptief: false, gemengd: [45, 40, 15], foutType: false, zonderStructuur: false, raster: true, rechttrekken: true, mcVariant: 'beide' },
     mix: { on, rol, niveau: 2, mengen: true, combi: 'toegelaten', aantal: 20 },
-    presets: [], history: [], leitner: {}, adapt: {}, totals: { langste: 0, tijd: 0 }, gemeld: [], verzameling: [], toets: null, toetsen: []
+    presets: [], history: [], leitner: {}, adapt: {}, totals: { langste: 0, tijd: 0 }, gemeld: [], verzameling: [], toets: null, toetsen: [], game: null
   };
 }
 A.defaults = defaults;

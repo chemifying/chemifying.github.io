@@ -8,5 +8,5 @@ function load(files) {
   for (const f of files) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   return ctx;
 }
-const ctx = load(['chem.js', 'layout.js', 'namer.js', 'rules.js']);
+const ctx = load(['chem.js', 'layout.js', 'namer.js', 'rules.js', 'game.js', 'mol3d.js', 'lab.js']);
 module.exports = { Chem: ctx.Chem, RULES: ctx.RULES, ctx, ROOT, json: f => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')) };

@@ -8,7 +8,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.css': 'text/css' };
 const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
 await new Promise(ok => srv.listen(0, ok)); const base = 'http://localhost:' + srv.address().port + '/';
-const SCREENS = (process.env.SCREENS || 'oefenen,mix,tekenblad,spiekbriefje,eigenschappen,reacties,resultaten,instellingen').split(',');
+const SCREENS = (process.env.SCREENS || 'start,oefenen,oefenen/slim,mix,playground,uitdaging,encyclopedie,encyclopedie/alc-001,3d,periodiek,dashboard,spiekbriefje,eigenschappen,reacties,instellingen').split(',');
 const shots = process.env.SHOTS; if (shots) fs.mkdirSync(shots, { recursive: true });
 const browser = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 let errors = 0;
@@ -23,7 +23,7 @@ for (const [label, vp] of [['computer', { width: 1366, height: 900 }], ['gsm', {
     const bad = await page.evaluate(() => { const m = document.querySelector('#main'); const ov = document.documentElement.scrollWidth > innerWidth + 2; return { err: !!m.querySelector('.fb.bad .t') && /mis op dit scherm/.test(m.textContent), ov }; });
     if (bad.err) { errors++; console.log(`[${label}] scherm ${s}: foutmelding op het scherm`); }
     if (bad.ov) { errors++; console.log(`[${label}] scherm ${s}: horizontaal scrollen (breder dan het scherm)`); }
-    if (shots) await page.screenshot({ path: `${shots}/${label}-${s}.png`, fullPage: false });
+    if (shots) await page.screenshot({ path: `${shots}/${label}-${s.replace(/\//g, "_")}.png`, fullPage: false });
   }
   await ctx.close();
 }

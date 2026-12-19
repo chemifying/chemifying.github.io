@@ -5,7 +5,7 @@ const A = G.App, Chem = G.Chem, Editor = G.Editor;
 const { $, $$, esc } = A;
 const V = A.views = A.views || {};
 const ROOTS = { 1: 'meth', 2: 'eth', 3: 'prop', 4: 'but', 5: 'pent', 6: 'hex', 7: 'hept', 8: 'oct', 9: 'non', 10: 'dec' };
-const MODENAAM = { sn: 'Structuur → naam', ns: 'Naam → structuur', fv: 'Fout verbeteren', mc: 'Meerkeuze', gemengd: 'Gemengd', toets: 'Toetsmodus', herhaal: 'Herhaal mijn fouten', klasse: 'Oefen deze klasse', fouttype: 'Oefen dit fouttype' };
+const MODENAAM = { sn: 'Structuur → naam', ns: 'Naam → structuur', fv: 'Fout verbeteren', mc: 'Meerkeuze', gemengd: 'Gemengd', toets: 'Toetsmodus', herhaal: 'Herhaal mijn fouten', klasse: 'Oefen deze klasse', fouttype: 'Oefen dit fouttype', slim: 'Slimme oefenmodus', tijdrit: 'Tijdrit', onderwerp: 'Oefen dit onderwerp' };
 A.MODENAAM = MODENAAM;
 
 /* ---------- kleine tekeningen voor de tegels ---------- */
@@ -106,6 +106,7 @@ A.endSession = function () { if (A.sess) { A.lastScore = A.sess.score; A.sess.do
 function chooseMode(sess) {
   const m = sess.mode;
   if (['sn', 'ns', 'fv', 'mc'].includes(m)) return m;
+  if ((m === 'slim' || m === 'tijdrit') && A.modeFor) return A.modeFor(sess);
   if (m === 'fouttype') return 'fv';
   if (m === 'gemengd') { const g = A.S.settings.gemengd; return A.pickWeighted(['sn', 'ns', 'fv'], x => g[['sn', 'ns', 'fv'].indexOf(x)]); }
   if (m === 'toets') return A.pickWeighted(['sn', 'ns', 'fv', 'mc'], x => ({ sn: 35, ns: 30, fv: 15, mc: 20 })[x]);
@@ -197,7 +198,8 @@ function head(sess, q) {
   const nr = (sess.i + 1) + (sess.n ? '/' + sess.n : '');
   const lab = A.S.settings.label && !sess.toets ? '<span class="pill">' + esc(A.KLASLABEL[m.hoofdgroep] || m.hoofdgroep) + '</span>' : '';
   const timer = sess.toets && sess.timerEnd ? '<span class="pill" id="timer" aria-live="off"></span>' : '';
-  return `<div class="row" style="justify-content:space-between"><div class="meta" style="margin:0"><span><b>${esc(sess.titel)}</b></span><span>Vraag ${nr}</span>${lab}<span class="pill">niveau ${m.niveau}</span>${m.cursus ? '<span class="pill" title="' + esc(m.bron || '') + '">uit de cursus</span>' : ''}${timer}</div>
+  const prog = sess.n ? '<div class="qprog" role="progressbar" aria-label="Voortgang van de sessie" aria-valuemin="0" aria-valuemax="' + sess.n + '" aria-valuenow="' + sess.i + '"><i style="width:' + Math.round(100 * sess.i / sess.n) + '%"></i></div>' : '';
+  return prog + `<div class="row" style="justify-content:space-between"><div class="meta" style="margin:0"><span><b>${esc(sess.titel)}</b></span><span>Vraag ${nr}</span>${lab}<span class="pill">niveau ${m.niveau}</span>${sess.deadline ? '<span class="pill" id="rit" aria-live="off">⏱</span>' : ''}${m.cursus ? '<span class="pill" title="' + esc(m.bron || '') + '">uit de cursus</span>' : ''}${timer}</div>
   <div class="row">${sess.toets ? '' : '<button id="spiekBtn" title="Open het spiekbriefje (telt als 1 hint)">📖 Spiekbriefje</button>'}<button id="stopBtn" title="Stoppen en naar het overzicht">Stoppen</button></div></div>`;
 }
 const KEYS = ['-', ',', '(', ')', 'ë', 'ï', 'Z', 'E', 'cis-', 'trans-', 'o-', 'm-', 'p-', 'N-', 'α', 'β'];
@@ -453,7 +455,7 @@ A.finishSession = function () {
   const byCls = {};
   R.forEach(r => { const k = A.byId[r.id].hoofdgroep; byCls[k] = byCls[k] || { n: 0, ok: 0 }; byCls[k].n++; byCls[k].ok += r.status === 'juist' ? 1 : r.status === 'half' ? .5 : 0; });
   main.innerHTML = `<h1>Klaar!</h1><p style="font-size:20px">${ok} juist, ${half} half juist, ${R.length - ok - half} fout · <b>${sess.score} punten</b> · langste reeks ${A.S.totals.langste}</p>
-  <div class="row"><button class="p" id="again">Nog eens</button>${R.some(r => r.status !== 'juist') ? '<button id="redoErr">Herhaal de fouten van deze sessie</button>' : ''}<a href="#resultaten" style="align-self:center">Naar resultaten</a></div>
+  <div class="row"><button class="p" id="again">Nog eens</button>${R.some(r => r.status !== 'juist') ? '<button id="redoErr">Herhaal de fouten van deze sessie</button>' : ''}<a href="#dashboard" style="align-self:center">Naar je dashboard</a></div>
   <h2>Per stofklasse</h2><div class="scroll"><table class="stack"><thead><tr><th>Klasse</th><th>Vragen</th><th>Juist</th></tr></thead><tbody>${Object.entries(byCls).map(([k, v]) => `<tr><td>${esc(A.KLASLABEL[k] || k)}</td><td>${v.n}</td><td>${A.pct(v.ok, v.n)} %</td></tr>`).join('')}</tbody></table></div>
   <h2>Alle vragen</h2>${resultList(R)}`;
   bindWhy(main);

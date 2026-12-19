@@ -44,7 +44,7 @@ function schema(it, toonProduct) {
   return '<div class="rx">' + rs + pijl + p + '</div>';
 }
 function stat() { A.S.reac = A.S.reac || { n: 0, ok: 0 }; return A.S.reac; }
-function score(ok) { const s = stat(); s.n++; if (ok) s.ok++; A.save(); const e = $('#rxScore'); if (e) e.textContent = s.ok + ' / ' + s.n + ' juist'; }
+function score(ok) { const s = stat(); s.n++; if (ok) s.ok++; A.save(); if (A.onAnswer) A.onAnswer({ ok }); const e = $('#rxScore'); if (e) e.textContent = s.ok + ' / ' + s.n + ' juist'; }
 function lessen() { return A.S.reacLes || Object.keys(LES); }
 function pool(f) { const l = lessen(); return DATA.filter(it => l.includes(it.les) && (!f || f(it))); }
 

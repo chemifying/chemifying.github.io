@@ -1,12 +1,12 @@
 {
-  "name": "Nomenclatuur oefenen",
-  "short_name": "Nomenclatuur",
-  "description": "Oefen de naamgeving van organische verbindingen: structuur naar naam, naam naar structuur, fouten verbeteren en toetsen.",
+  "name": "Chemifying",
+  "short_name": "Chemifying",
+  "description": "Leer, oefen en bouw zelf moleculen: naamgeving, playground, 3D-viewer en periodiek systeem.",
   "lang": "nl",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#2f3cbe",
+  "theme_color": "#4f46e5",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }

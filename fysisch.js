@@ -220,7 +220,7 @@ const MAKE = {
 };
 
 function stat() { A.S.fys = A.S.fys || { n: 0, ok: 0, types: {} }; return A.S.fys; }
-function score(ok) { const s = stat(); s.n++; if (ok) s.ok++; A.save(); const e = $('#fysScore'); if (e) e.textContent = s.ok + ' / ' + s.n + ' juist'; }
+function score(ok) { const s = stat(); s.n++; if (ok) s.ok++; A.save(); if (A.onAnswer) A.onAnswer({ ok }); const e = $('#fysScore'); if (e) e.textContent = s.ok + ' / ' + s.n + ' juist'; }
 
 /* ---------- scherm ---------- */
 const TABS = [['leren', 'Leren'], ['oefenen', 'Oefenen']];

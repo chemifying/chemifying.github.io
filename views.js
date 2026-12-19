@@ -128,6 +128,7 @@ V.tekenblad = function (main) {
   if (A.tekenGraph) ed.setGraph(A.tekenGraph);
   function live() {
     const g = ed.getGraph(); A.tekenGraph = g;
+    if (A.onTeken) { try { A.onTeken(g); } catch (e) { console.error(e); } }
     const box = $('#live');
     if (!g.atoms.length) { box.innerHTML = '<p class="mute" style="margin:0">' + (matchMedia('(pointer:coarse)').matches ? 'Begin te tekenen: tik in het vlak voor een C-atoom, sleep vanaf een atoom voor een binding. Kies bovenaan eerst de soort (Atomen, Bindingen, Ringen, Groepen) en dan het gereedschap.' : 'Begin te tekenen: klik in het vlak voor een C-atoom, sleep vanaf een atoom voor een binding. Sneltoetsen: C, O, N, S, 1/2/3 (bindingen), R (ring), B (benzeen), Delete.') + '</p>'; return; }
     const vp = Chem.valenceProblems(g);
@@ -444,20 +445,27 @@ V.dev = function (main) {
 };
 
 /* ================= router en opstart ================= */
-const SCREENS = ['oefenen', 'mix', 'tekenblad', 'spiekbriefje', 'eigenschappen', 'reacties', 'resultaten', 'instellingen', 'vraag', 'dev', 'toetsklaar', 'klaar'];
+const SCREENS = ['start', 'oefenen', 'mix', 'playground', 'tekenblad', 'uitdaging', 'encyclopedie', '3d', 'periodiek', 'dashboard', 'spiekbriefje', 'eigenschappen', 'reacties', 'resultaten', 'instellingen', 'vraag', 'dev', 'toetsklaar', 'klaar'];
+const ALIAS = { tekenblad: 'playground', resultaten: 'dashboard' };
+const TITELS = { start: 'Chemifying – organische chemie leren en oefenen', vraag: 'Vraag', eigenschappen: 'Fysische eigenschappen', '3d': '3D-viewer', periodiek: 'Periodiek systeem', uitdaging: 'Dagelijkse uitdaging', mix: 'Mijn mix', oefenen: 'Oefenen', playground: 'Chemistry Playground', encyclopedie: 'Encyclopedie', dashboard: 'Dashboard', spiekbriefje: 'Spiekbriefje', reacties: 'Reacties', instellingen: 'Instellingen', dev: 'Controle' };
 A.route = function () {
-  const h = (location.hash || '#oefenen').slice(1).split('/');
-  let scr = SCREENS.includes(h[0]) ? h[0] : 'oefenen';
+  const h = (location.hash || '#start').slice(1).split('/');
+  let scr = SCREENS.includes(h[0]) ? h[0] : 'start';
+  if (ALIAS[scr] && V[ALIAS[scr]]) scr = ALIAS[scr];
+  if (!V[scr]) scr = V.start ? 'start' : 'oefenen';
   if (scr === 'vraag' && !(A.sess && A.sess.q)) scr = 'oefenen';
   if (scr === 'toetsklaar' || scr === 'klaar') return;
   const main = $('#main');
-  $$('nav a').forEach(a => { if (a.getAttribute('href') === '#' + scr || (scr === 'vraag' && a.getAttribute('href') === '#oefenen')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  const here = '#' + (scr === 'vraag' ? 'oefenen' : scr) + (h[1] && scr === 'oefenen' ? '/' + h[1] : '');
+  $$('nav a').forEach(a => { if (a.getAttribute('href') === here) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   $('#nav').classList.remove('open'); $('#hamb').setAttribute('aria-expanded', 'false');
   A.closeSide();
+  if (A.beforeRoute) A.beforeRoute(scr);
   try { V[scr](main, h[1]); }
-  catch (e) { console.error(e); main.innerHTML = '<div class="fb bad"><div class="t">Er ging iets mis op dit scherm</div><p>' + esc(e.message) + '</p><p><a href="#oefenen">Terug naar het startscherm</a></p></div>'; }
+  catch (e) { console.error(e); main.innerHTML = '<div class="fb bad"><div class="t">Er ging iets mis op dit scherm</div><p>' + esc(e.message) + '</p><p><a href="#start">Terug naar het startscherm</a></p></div>'; }
   if (scr !== 'vraag') G.scrollTo(0, 0);
-  document.title = (scr === 'vraag' ? 'Vraag' : scr === 'eigenschappen' ? 'Fysische eigenschappen' : scr[0].toUpperCase() + scr.slice(1)) + ' – Nomenclatuur oefenen';
+  document.title = scr === 'start' ? TITELS.start : (TITELS[scr] || scr) + ' – Chemifying';
+  if (A.afterRoute) A.afterRoute(scr);
 };
 
 function keys(e) {
