@@ -28,6 +28,8 @@ function rpc(fn, body, keepalive) {
 }
 A.cloud.rpc = rpc;
 A.cloud.user = () => acc && acc.naam;
+A.cloud.token = () => acc && acc.token;
+A.cloud.login = () => openDialog();
 
 /* ---------- synchroniseren ---------- */
 function payload() {

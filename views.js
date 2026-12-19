@@ -446,9 +446,9 @@ V.dev = function (main) {
 };
 
 /* ================= router en opstart ================= */
-const SCREENS = ['start', 'oefenen', 'mix', 'playground', 'tekenblad', 'uitdaging', 'encyclopedie', '3d', 'periodiek', 'dashboard', 'games', 'spiekbriefje', 'eigenschappen', 'reacties', 'resultaten', 'instellingen', 'vraag', 'dev', 'toetsklaar', 'klaar'];
+const SCREENS = ['start', 'oefenen', 'mix', 'playground', 'tekenblad', 'uitdaging', 'encyclopedie', '3d', 'periodiek', 'dashboard', 'games', 'duel', 'spiekbriefje', 'eigenschappen', 'reacties', 'resultaten', 'instellingen', 'vraag', 'dev', 'toetsklaar', 'klaar'];
 const ALIAS = { tekenblad: 'playground', resultaten: 'dashboard' };
-const TITELS = { start: 'Chemifying – organische chemie leren en oefenen', vraag: 'Vraag', eigenschappen: 'Fysische eigenschappen', '3d': '3D-viewer', periodiek: 'Periodiek systeem', uitdaging: 'Dagelijkse uitdaging', mix: 'Mijn mix', oefenen: 'Oefenen', playground: 'Chemistry Playground', encyclopedie: 'Encyclopedie', dashboard: 'Dashboard', games: 'Games', spiekbriefje: 'Spiekbriefje', reacties: 'Reacties', instellingen: 'Instellingen', dev: 'Controle' };
+const TITELS = { start: 'Chemifying – organische chemie leren en oefenen', vraag: 'Vraag', eigenschappen: 'Fysische eigenschappen', '3d': '3D-viewer', periodiek: 'Periodiek systeem', uitdaging: 'Dagelijkse uitdaging', mix: 'Mijn mix', oefenen: 'Oefenen', playground: 'Chemistry Playground', encyclopedie: 'Encyclopedie', dashboard: 'Dashboard', games: 'Games', duel: 'Molecuulduel', spiekbriefje: 'Spiekbriefje', reacties: 'Reacties', instellingen: 'Instellingen', dev: 'Controle' };
 A.route = function () {
   const h = (location.hash || '#start').slice(1).split('/');
   let scr = SCREENS.includes(h[0]) ? h[0] : 'start';

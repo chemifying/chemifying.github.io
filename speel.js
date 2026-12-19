@@ -291,6 +291,7 @@ V.games = function (main) {
   ${on && A.klassementHtml ? '<div id="klassement" style="margin-top:14px"></div>' : ''}
   <div class="sect-h"><h2>Meer spelletjes</h2></div>
   <div class="fgrid">
+   ${A.duelCard ? A.duelCard() : ''}
    <a class="card fcard" href="#uitdaging" style="--c:#f59e0b"><span class="ic" aria-hidden="true">📅</span><b>Dagelijkse uitdaging</b><span class="mute">Elke dag één nieuwe vraag. Hou je reeks vol!</span><span class="go">Spelen <span aria-hidden="true">→</span></span></a>
    <a class="card fcard" href="#oefenen" data-game="tijdrit" style="--c:#ef4444"><span class="ic" aria-hidden="true">⏱️</span><b>Tijdrit</b><span class="mute">Zoveel mogelijk juist in 3 minuten.</span><span class="go">Spelen <span aria-hidden="true">→</span></span></a>
    <a class="card fcard" href="#playground" style="--c:#22c55e"><span class="ic" aria-hidden="true">🎯</span><b>Bouwopdrachten</b><span class="mute">Bouw de gevraagde molecule in de playground.</span><span class="go">Spelen <span aria-hidden="true">→</span></span></a>

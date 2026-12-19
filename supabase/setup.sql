@@ -154,3 +154,134 @@ grant execute on function public.chem_load(uuid) to anon, authenticated;
 grant execute on function public.chem_save(uuid, jsonb, int, text, int, int) to anon, authenticated;
 grant execute on function public.chem_logout(uuid) to anon, authenticated;
 grant execute on function public.chem_klassement(text) to anon, authenticated;
+
+-- =====================================================================
+-- Molecuulduel: 2 spelers, speler 1 maakt een code, speler 2 vult die in.
+-- Om beurten tekent de ene een molecule en benoemt de andere ze.
+-- =====================================================================
+create table if not exists public.chem_duels (
+  code       text primary key,
+  host       uuid not null references public.chem_accounts(id) on delete cascade,
+  guest      uuid references public.chem_accounts(id) on delete cascade,
+  host_naam  text not null,
+  guest_naam text,
+  ronde      int not null default 1,
+  rondes     int not null default 6,
+  tekenaar   int not null default 1,          -- 1 = host, 2 = gast
+  fase       text not null default 'wachten', -- wachten, tekenen, benoemen, uitslag, klaar
+  graph      jsonb,
+  antwoord   text,
+  juist      boolean,
+  score1     int not null default 0,
+  score2     int not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.chem_duels enable row level security;
+revoke all on public.chem_duels from anon, authenticated;
+
+create or replace function public.chem_duel_view(d chem_duels, me uuid) returns json
+language sql stable set search_path = public as $$
+  select json_build_object('ok', true, 'code', d.code, 'ik', case when me = d.host then 1 else 2 end,
+    'naam1', d.host_naam, 'naam2', d.guest_naam, 'ronde', d.ronde, 'rondes', d.rondes, 'tekenaar', d.tekenaar,
+    'fase', d.fase, 'graph', d.graph, 'antwoord', d.antwoord, 'juist', d.juist, 'score1', d.score1, 'score2', d.score2,
+    'updated', d.updated_at);
+$$;
+revoke all on function public.chem_duel_view(chem_duels, uuid) from public, anon, authenticated;
+
+create or replace function public.chem_duel_new(p_token uuid) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+declare me uuid := chem_session(p_token); c text; d chem_duels; n text; i int;
+begin
+  if me is null then return json_build_object('ok', false, 'fout', 'sessie'); end if;
+  delete from chem_duels where updated_at < now() - interval '1 day';
+  select naam into n from chem_accounts where id = me;
+  loop
+    c := '';
+    for i in 1..5 loop c := c || substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 1 + floor(random() * 32)::int, 1); end loop;
+    exit when not exists (select 1 from chem_duels where code = c);
+  end loop;
+  insert into chem_duels (code, host, host_naam) values (c, me, n) returning * into d;
+  return chem_duel_view(d, me);
+end $$;
+
+create or replace function public.chem_duel_join(p_token uuid, p_code text) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+declare me uuid := chem_session(p_token); d chem_duels; n text;
+begin
+  if me is null then return json_build_object('ok', false, 'fout', 'sessie'); end if;
+  select * into d from chem_duels where code = upper(trim(p_code)) for update;
+  if not found then return json_build_object('ok', false, 'fout', 'code', 'tekst', 'Deze code bestaat niet (meer). Kijk ze nog eens na.'); end if;
+  if d.host = me or d.guest = me then return chem_duel_view(d, me); end if;
+  if d.guest is not null then return json_build_object('ok', false, 'fout', 'vol', 'tekst', 'In dit duel spelen al twee spelers.'); end if;
+  select naam into n from chem_accounts where id = me;
+  update chem_duels set guest = me, guest_naam = n, fase = 'tekenen', updated_at = now() where code = d.code returning * into d;
+  return chem_duel_view(d, me);
+end $$;
+
+create or replace function public.chem_duel_get(p_token uuid, p_code text) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+declare me uuid := chem_session(p_token); d chem_duels;
+begin
+  if me is null then return json_build_object('ok', false, 'fout', 'sessie'); end if;
+  select * into d from chem_duels where code = upper(trim(p_code));
+  if not found or (d.host <> me and d.guest is distinct from me) then return json_build_object('ok', false, 'fout', 'code', 'tekst', 'Dit duel bestaat niet (meer).'); end if;
+  return chem_duel_view(d, me);
+end $$;
+
+create or replace function public.chem_duel_draw(p_token uuid, p_code text, p_graph jsonb) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+declare me uuid := chem_session(p_token); d chem_duels; ik int;
+begin
+  if me is null then return json_build_object('ok', false, 'fout', 'sessie'); end if;
+  if pg_column_size(p_graph) > 20000 then return json_build_object('ok', false, 'fout', 'groot', 'tekst', 'Deze tekening is te groot.'); end if;
+  select * into d from chem_duels where code = upper(trim(p_code)) for update;
+  if not found then return json_build_object('ok', false, 'fout', 'code'); end if;
+  ik := case when me = d.host then 1 when me = d.guest then 2 else 0 end;
+  if ik = 0 or d.fase <> 'tekenen' or d.tekenaar <> ik then return json_build_object('ok', false, 'fout', 'beurt', 'tekst', 'Het is nu niet jouw beurt om te tekenen.'); end if;
+  update chem_duels set graph = p_graph, antwoord = null, juist = null, fase = 'benoemen', updated_at = now() where code = d.code returning * into d;
+  return chem_duel_view(d, me);
+end $$;
+
+create or replace function public.chem_duel_answer(p_token uuid, p_code text, p_antwoord text, p_juist boolean) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+declare me uuid := chem_session(p_token); d chem_duels; ik int;
+begin
+  if me is null then return json_build_object('ok', false, 'fout', 'sessie'); end if;
+  select * into d from chem_duels where code = upper(trim(p_code)) for update;
+  if not found then return json_build_object('ok', false, 'fout', 'code'); end if;
+  ik := case when me = d.host then 1 when me = d.guest then 2 else 0 end;
+  if ik = 0 or d.fase <> 'benoemen' or d.tekenaar = ik then return json_build_object('ok', false, 'fout', 'beurt', 'tekst', 'Het is nu niet jouw beurt om te benoemen.'); end if;
+  -- juist: benoemer +10, tekenaar +3 (geldige molecule) · fout: tekenaar +5
+  update chem_duels set antwoord = left(coalesce(p_antwoord, ''), 200), juist = coalesce(p_juist, false), fase = 'uitslag',
+    score1 = score1 + case when p_juist then (case when ik = 1 then 10 else 3 end) else (case when ik = 1 then 0 else 5 end) end,
+    score2 = score2 + case when p_juist then (case when ik = 2 then 10 else 3 end) else (case when ik = 2 then 0 else 5 end) end,
+    updated_at = now()
+   where code = d.code returning * into d;
+  return chem_duel_view(d, me);
+end $$;
+
+create or replace function public.chem_duel_next(p_token uuid, p_code text) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+declare me uuid := chem_session(p_token); d chem_duels;
+begin
+  if me is null then return json_build_object('ok', false, 'fout', 'sessie'); end if;
+  select * into d from chem_duels where code = upper(trim(p_code)) for update;
+  if not found or (d.host <> me and d.guest is distinct from me) then return json_build_object('ok', false, 'fout', 'code'); end if;
+  if d.fase = 'uitslag' then
+    if d.ronde >= d.rondes then
+      update chem_duels set fase = 'klaar', updated_at = now() where code = d.code returning * into d;
+    else
+      update chem_duels set ronde = ronde + 1, tekenaar = 3 - tekenaar, fase = 'tekenen', graph = null, antwoord = null, juist = null, updated_at = now()
+       where code = d.code returning * into d;
+    end if;
+  end if;
+  return chem_duel_view(d, me);
+end $$;
+
+grant execute on function public.chem_duel_new(uuid) to anon, authenticated;
+grant execute on function public.chem_duel_join(uuid, text) to anon, authenticated;
+grant execute on function public.chem_duel_get(uuid, text) to anon, authenticated;
+grant execute on function public.chem_duel_draw(uuid, text, jsonb) to anon, authenticated;
+grant execute on function public.chem_duel_answer(uuid, text, text, boolean) to anon, authenticated;
+grant execute on function public.chem_duel_next(uuid, text) to anon, authenticated;

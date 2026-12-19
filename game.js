@@ -184,6 +184,9 @@ Game.award = function (st, ev) {
     markDay(st, t);
     if (ev.ok) { st.rx++; xp = 8; } else xp = 1;
     if (st.rx >= 25) give(st, 'reactor', out, t);
+  } else if (ev.kind === 'duel') {
+    markDay(st, t);
+    xp = ev.won ? 30 : 15;
   } else if (ev.kind === 'view3d') {
     if (ev.id && st.v3d.length < 300 && !st.v3d.includes(ev.id)) { st.v3d.push(ev.id); xp = 2; }
     if (st.v3d.length >= 10) give(st, 'ontdekker', out, t);
