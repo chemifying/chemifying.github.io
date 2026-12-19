@@ -22,7 +22,7 @@ const storeAcc = () => { try { if (acc) G.localStorage.setItem(ACC, JSON.stringi
 function rpc(fn, body, keepalive) {
   return fetch(cfg.url.replace(/\/$/, '') + '/rest/v1/rpc/' + fn, {
     method: 'POST', keepalive: !!keepalive,
-    headers: { 'Content-Type': 'application/json', apikey: cfg.key, Authorization: 'Bearer ' + cfg.key },
+    headers: Object.assign({ 'Content-Type': 'application/json', apikey: cfg.key }, /^eyJ/.test(cfg.key) ? { Authorization: 'Bearer ' + cfg.key } : {}), // nieuwe sb_publishable_-sleutels alleen in apikey
     body: JSON.stringify(body || {})
   }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
 }
