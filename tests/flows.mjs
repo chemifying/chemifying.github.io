@@ -62,6 +62,8 @@ for (const [label, vp] of [['computer', { width: 1366, height: 900 }], ['gsm', {
   ok((await xp()) > x0, `[${label}] XP stijgt na antwoorden`);
   ok(await ev(() => !!App.S.game.medals.eerste), `[${label}] medaille Eerste vraag`);
   ok(await ev(() => !!document.querySelector('.qprog')), `[${label}] voortgangsbalk in de sessie`);
+  ok(await ev(() => +document.querySelector('#goalLiq').getAttribute('y') < 41 && document.querySelector('#goal').classList.contains('on')), `[${label}] dagdoel-kolf vult zich met XP`);
+  ok(await ev(() => !!document.querySelector('.deco svg.deco-l') && getComputedStyle(document.documentElement).backgroundImage.includes('svg')), `[${label}] decoratie (patroon en labo-tekeningen) aanwezig`);
 
   // 6. playground: molecule tekenen, opdracht controleren, naam geven
   await ev(() => { location.hash = '#playground'; }); await page.waitForTimeout(400);

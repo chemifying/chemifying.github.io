@@ -93,8 +93,37 @@ A.afterRoute = function (scr) {
   }
   last = scr;
 };
+/* ---------- dagdoel-kolf: vult zich met de XP van vandaag ---------- */
+const DAGDOEL = 50;
+A.DAGDOEL = DAGDOEL;
+function updateGoal() {
+  const el = $('#goal'), liq = $('#goalLiq');
+  if (!el || !liq || !A.S || !G.Game) return;
+  const st = A.game ? A.game() : null; if (!st) return;
+  const k = G.Game.dayKey(Date.now()), xp = (st.xpDay && st.xpDay[k]) || 0;
+  const f = Math.min(1, xp / DAGDOEL);
+  liq.setAttribute('y', String(41 - f * 37));
+  el.classList.toggle('on', xp > 0);
+  el.classList.toggle('full', f >= 1);
+  const t = f >= 1 ? `Dagdoel gehaald: ${xp} XP vandaag` : `Dagdoel: ${xp} / ${DAGDOEL} XP vandaag`;
+  el.title = t; el.setAttribute('aria-label', t + '. Naar je dashboard');
+  if (f >= 1 && st.goalDay !== k) {
+    st.goalDay = k; A.save();
+    el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+    if (A.toast) A.toast('🧪 Dagdoel gehaald: ' + DAGDOEL + ' XP vandaag. Je kolf is vol!', null, 3500);
+    if (A.burst) A.burst(el, 20);
+  }
+}
+const origLevel = A.updateLevel;
+if (origLevel) A.updateLevel = function () { origLevel.apply(this, arguments); try { updateGoal(); } catch (e) {} };
+
 const origHeader = A.updateHeader;
-if (origHeader) A.updateHeader = function () { origHeader.apply(this, arguments); if (A.updateLevel) try { A.updateLevel(); } catch (e) {} };
+if (origHeader) A.updateHeader = function () {
+  origHeader.apply(this, arguments);
+  if (A.updateLevel) try { A.updateLevel(); } catch (e) {}
+  const sc = $('.score'), n = +(($('#sStreak') || {}).textContent || 0);
+  if (sc) sc.classList.toggle('hot', n >= 5);
+};
 
 function init() {
   setupMenus();
