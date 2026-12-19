@@ -104,8 +104,14 @@ for (const [label, vp] of [['computer', { width: 1366, height: 900 }], ['gsm', {
   await ev(() => { location.hash = '#dashboard'; }); await page.waitForTimeout(300);
   ok(await ev(() => !!document.querySelector('#main svg.chart, #main .chart svg, #main .chart')), `[${label}] grafiek op dashboard`);
   ok(await ev(() => document.querySelector('#lvXp').textContent !== '0 XP'), `[${label}] levelchip toont XP`);
+  await ev(() => { location.hash = '#games'; }); await page.waitForTimeout(300);
   ok(await ev(() => !!document.querySelector('.league .lgb') && document.querySelectorAll('.lg-ladder li').length === 7 && +document.querySelector('.lg-bar').getAttribute('aria-valuenow') > 0), `[${label}] weekcompetitie met rang, ladder en week-XP`);
 
+  await page.click('.league summary'); await page.click('[data-lg="off"]');
+  await page.waitForTimeout(200);
+  ok(await ev(() => App.S.settings.competitie === false && !!document.querySelector('.league-off') && App.S.game.lgOff === true), `[${label}] niet meedoen aan de competitie`);
+  await page.click('[data-lg="on"]'); await page.waitForTimeout(200);
+  ok(await ev(() => App.S.settings.competitie === true && !!document.querySelector('.league .lgb')), `[${label}] opnieuw meedoen`);
   // 10. 3D-viewer: molecule kiezen
   await ev(() => { location.hash = '#3d'; }); await page.waitForTimeout(300);
   ok(await ev(() => !!document.querySelector('.v3d canvas')), `[${label}] 3D-viewer`);

@@ -51,7 +51,6 @@ V.start = function (main) {
    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 18px;margin-top:18px">${Object.entries(Game.LESSEN).map(([k, n]) => { const p = byLes[k]; return `<div><div class="row" style="justify-content:space-between;font-size:13.5px"><span><b>${k}</b> ${esc(n)}</span><span class="mute">${p ? p.pct + '%' : '–'}</span></div><div class="pbar" style="height:7px;margin-top:4px"><i style="width:${p ? p.pct : 0}%"></i></div></div>`; }).join('')}</div>
   </div>
 
-  <div style="margin-top:14px">${A.leagueCard(true)}</div>
   <div class="sect-h"><h2>Ontdek chemische verbindingen</h2><a href="#encyclopedie">Naar de encyclopedie →</a></div>
   <div class="enc-grid">${feat.map(m => { const f = Lab.feit(m); return `<a class="card enc-card" href="#encyclopedie/${m.id}"><span class="mb" aria-hidden="true">${Chem.svg(m.g, { scale: 22, stroke: 1.8 })}</span><b>${esc(nameOf(m))}</b><small>${f ? esc(f[4].split('.')[0]) + '.' : ''}</small></a>`; }).join('')}</div>
   <div class="fgrid" style="margin-top:16px">
@@ -259,6 +258,7 @@ V.uitdaging = function (main) {
 
 /* ================= weekcompetitie ================= */
 A.leagueCard = function (compact) {
+  if (!A.leagueOn()) return compact ? '' : `<div class="card league-off row" style="justify-content:space-between;padding:14px 18px"><span class="mute">De weekcompetitie staat uit. Je XP, levels en medailles tellen gewoon door.</span><button type="button" data-lg="on">Toch meedoen</button></div>`;
   const I = A.leagueInfo(), lg = I.lg, LG = Game.LEAGUES;
   const goal = I.top ? Math.max(I.behoud * 2, I.xp) : I.promo;
   const pc = Math.min(100, Math.round(I.xp / goal * 100)), hold = I.behoud ? Math.min(100, Math.round(I.behoud / goal * 100)) : 0;
@@ -275,9 +275,30 @@ A.leagueCard = function (compact) {
      <div class="lg-bar" role="progressbar" aria-label="Week-XP" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${I.xp}"><i style="width:${pc}%"></i>${hold ? `<span class="hold" style="left:${hold}%" title="Behoudgrens: ${I.behoud} XP"></span>` : ''}</div>
      <div class="row" style="justify-content:space-between;font-size:13.5px;margin-top:4px"><span><b>${I.xp}</b> week-XP</span><span class="mute">${I.top ? 'hoogste rang' : 'promotie bij ' + I.promo}</span></div>
      <p style="margin:.4em 0 0;font-size:14.5px">${status}</p></div></div>
-   <ol class="lg-ladder" aria-label="Alle rangen">${ladder}</ol>
-   ${compact ? '' : `<details style="margin-top:10px"><summary><b>Hoe werkt het?</b></summary><p style="margin:.4em 0">Elke maandag om middernacht start een nieuwe week met 0 week-XP. Je verdient XP met oefenen, toetsen, reacties, de dagelijkse uitdaging en de playground. Haal je de promotiegrens, dan stijg je één rang. Blijf je onder de behoudgrens (het streepje op de balk), dan zak je één rang. Oefen je een hele week niet, dan zak je ook. Hoe hoger de rang, hoe meer XP je nodig hebt.</p><p class="mute" style="margin:.2em 0">Rangen: ${LG.map(L => L[0] + (isFinite(L[3]) ? ' (promotie ' + L[3] + ', behoud ' + L[4] + ')' : ' (behoud ' + L[4] + ')')).join(' · ')}.</p></details>${hist ? `<div style="margin-top:8px"><b>Vorige weken</b><ul class="lg-hist">${hist}</ul></div>` : ''}`}
+   ${compact ? '' : `<ol class="lg-ladder" aria-label="Alle rangen">${ladder}</ol>`}
+   ${compact ? '' : `<details style="margin-top:10px"><summary><b>Hoe werkt het?</b></summary><p style="margin:.4em 0">De competitie is een extraatje: doe je niet mee, dan tellen je XP, levels en medailles gewoon door. <button type="button" data-lg="off" style="min-height:34px;padding:4px 12px;margin-left:4px">Niet meedoen</button></p><p style="margin:.4em 0">Elke maandag om middernacht start een nieuwe week met 0 week-XP. Je verdient XP met oefenen, toetsen, reacties, de dagelijkse uitdaging en de playground. Haal je de promotiegrens, dan stijg je één rang. Blijf je onder de behoudgrens (het streepje op de balk), dan zak je één rang. Oefen je een hele week niet, dan zak je ook. Hoe hoger de rang, hoe meer XP je nodig hebt.</p><p class="mute" style="margin:.2em 0">Rangen: ${LG.map(L => L[0] + (isFinite(L[3]) ? ' (promotie ' + L[3] + ', behoud ' + L[4] + ')' : ' (behoud ' + L[4] + ')')).join(' · ')}.</p></details>${hist ? `<div style="margin-top:8px"><b>Vorige weken</b><ul class="lg-hist">${hist}</ul></div>` : ''}`}
   </div>`;
+};
+
+
+/* ================= Games ================= */
+V.games = function (main) {
+  const on = A.leagueOn();
+  main.innerHTML = `<span class="eyebrow">🎮 Extra</span><h1 style="margin:.3em 0 .2em">Games</h1>
+  <p class="mute" style="margin:0 0 16px;max-width:70ch">Extraatjes om het oefenen leuker te maken. Alles is vrijblijvend: je XP, levels en medailles tellen ook gewoon door als je hier niet meedoet.</p>
+  <div class="sect-h" style="margin-top:0"><h2>Weekcompetitie</h2></div>
+  ${A.leagueCard(false)}
+  ${on && A.klassementHtml ? '<div id="klassement" style="margin-top:14px"></div>' : ''}
+  <div class="sect-h"><h2>Meer spelletjes</h2></div>
+  <div class="fgrid">
+   <a class="card fcard" href="#uitdaging" style="--c:#f59e0b"><span class="ic" aria-hidden="true">📅</span><b>Dagelijkse uitdaging</b><span class="mute">Elke dag één nieuwe vraag. Hou je reeks vol!</span><span class="go">Spelen <span aria-hidden="true">→</span></span></a>
+   <a class="card fcard" href="#oefenen" data-game="tijdrit" style="--c:#ef4444"><span class="ic" aria-hidden="true">⏱️</span><b>Tijdrit</b><span class="mute">Zoveel mogelijk juist in 3 minuten.</span><span class="go">Spelen <span aria-hidden="true">→</span></span></a>
+   <a class="card fcard" href="#playground" style="--c:#22c55e"><span class="ic" aria-hidden="true">🎯</span><b>Bouwopdrachten</b><span class="mute">Bouw de gevraagde molecule in de playground.</span><span class="go">Spelen <span aria-hidden="true">→</span></span></a>
+  </div>
+  <p class="mute" style="font-size:14px;margin-top:14px">Er komen later nog meer games bij.</p>`;
+  $$('[data-lg]', main).forEach(b => b.onclick = () => { A.S.settings.competitie = b.dataset.lg === 'on'; A.game(); A.save(); V.games(main); A.toast(b.dataset.lg === 'on' ? 'Je doet weer mee aan de weekcompetitie.' : 'Je doet niet meer mee aan de weekcompetitie. Je rang blijft bewaard.'); });
+  const tr = $('[data-game="tijdrit"]', main); if (tr) tr.onclick = e => { e.preventDefault(); A.startTijdrit(3); };
+  if (on && A.klassementHtml) A.klassementHtml($('#klassement'));
 };
 
 /* ================= dashboard ================= */
@@ -299,8 +320,7 @@ V.dashboard = function (main) {
   <div class="card" style="padding:20px;margin-bottom:14px"><div class="row" style="gap:20px">
    <div class="ring" style="--p:${Math.round(L.frac * 100)};--s:104px" role="img" aria-label="Level ${L.level}"><span>${L.level}</span></div>
    <div style="flex:1;min-width:220px"><b style="font-family:var(--font-h);font-size:22px">Level ${L.level} · ${esc(L.titel)}</b><div class="mute" style="font-size:14px;margin:2px 0 8px">${st.xp.toLocaleString('nl-BE')} XP · nog ${L.nodig} XP tot level ${L.level + 1}</div><div class="pbar"><i style="width:${Math.round(L.frac * 100)}%"></i></div></div></div></div>
-  ${A.leagueCard(false)}
-  <div class="kpis" style="margin-top:14px">
+  <div class="kpis">
    <div class="kpi"><small>Vragen beantwoord</small><b>${H.length}</b><i>${A.pct(ok, H.length)}% juist</i></div>
    <div class="kpi"><small>Dagen op rij</small><b>🔥 ${dStreak}</b><i>${st.days.length} dagen geoefend</i></div>
    <div class="kpi"><small>Beste reeks juist</small><b>${st.rec.reeks}</b><i>record</i></div>

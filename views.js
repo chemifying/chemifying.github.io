@@ -404,6 +404,7 @@ V.instellingen = function (main) {
    ${seg('weergave', [['skelet', 'Skelet'], ['half', 'Halfstructuur'], ['random', 'Willekeurig']], 'Weergave van de structuur')}
    ${seg('thema', [['licht', 'Licht'], ['donker', 'Donker'], ['systeem', 'Systeem']], 'Donkere modus')}
    ${seg('groot', [['false', 'Normaal'], ['true', 'Groot']], 'Lettergrootte')}
+   ${seg('competitie', [['true', 'Doe mee'], ['false', 'Niet meedoen']], 'Weekcompetitie (rangen)')}
    <div class="card"><b>Gemengd: verhouding</b><div class="row" style="margin-top:8px">${['Structuur → naam', 'Naam → structuur', 'Fout verbeteren'].map((l, i) => `<label>${l} <input type="number" min="0" max="100" data-gm="${i}" value="${s.gemengd[i]}" style="width:80px"> %</label>`).join('')}</div></div>
    ${chk('label', 'Stofklasse-label tonen tijdens de vraag', 'Uitzetten als het label het antwoord verklapt.')}
    ${chk('hintKost', 'Een hint kost punten', 'Per hint −2 punten (minimum 2 voor een juist antwoord).')}
@@ -445,9 +446,9 @@ V.dev = function (main) {
 };
 
 /* ================= router en opstart ================= */
-const SCREENS = ['start', 'oefenen', 'mix', 'playground', 'tekenblad', 'uitdaging', 'encyclopedie', '3d', 'periodiek', 'dashboard', 'spiekbriefje', 'eigenschappen', 'reacties', 'resultaten', 'instellingen', 'vraag', 'dev', 'toetsklaar', 'klaar'];
+const SCREENS = ['start', 'oefenen', 'mix', 'playground', 'tekenblad', 'uitdaging', 'encyclopedie', '3d', 'periodiek', 'dashboard', 'games', 'spiekbriefje', 'eigenschappen', 'reacties', 'resultaten', 'instellingen', 'vraag', 'dev', 'toetsklaar', 'klaar'];
 const ALIAS = { tekenblad: 'playground', resultaten: 'dashboard' };
-const TITELS = { start: 'Chemifying – organische chemie leren en oefenen', vraag: 'Vraag', eigenschappen: 'Fysische eigenschappen', '3d': '3D-viewer', periodiek: 'Periodiek systeem', uitdaging: 'Dagelijkse uitdaging', mix: 'Mijn mix', oefenen: 'Oefenen', playground: 'Chemistry Playground', encyclopedie: 'Encyclopedie', dashboard: 'Dashboard', spiekbriefje: 'Spiekbriefje', reacties: 'Reacties', instellingen: 'Instellingen', dev: 'Controle' };
+const TITELS = { start: 'Chemifying – organische chemie leren en oefenen', vraag: 'Vraag', eigenschappen: 'Fysische eigenschappen', '3d': '3D-viewer', periodiek: 'Periodiek systeem', uitdaging: 'Dagelijkse uitdaging', mix: 'Mijn mix', oefenen: 'Oefenen', playground: 'Chemistry Playground', encyclopedie: 'Encyclopedie', dashboard: 'Dashboard', games: 'Games', spiekbriefje: 'Spiekbriefje', reacties: 'Reacties', instellingen: 'Instellingen', dev: 'Controle' };
 A.route = function () {
   const h = (location.hash || '#start').slice(1).split('/');
   let scr = SCREENS.includes(h[0]) ? h[0] : 'start';

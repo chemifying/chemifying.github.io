@@ -46,3 +46,9 @@ header::after{content:"";display:block;height:4px;background:linear-gradient(90d
 @keyframes lgorb{to{transform:rotate(360deg)}}
 .medal-toast .m svg{display:block}
 @media(max-width:560px){.lg-ladder li span{font-size:9.5px}.lg-name{font-size:24px}}
+/* kopbalk: instellingen als tandwiel op brede schermen */
+.lvl,.lvl .xpt{white-space:nowrap}
+a.iconbtn{text-decoration:none;color:var(--ink);background:var(--surface);border:1px solid var(--line)}
+a.iconbtn[aria-current=page]{border-color:var(--acc)}
+@media(min-width:1181px){nav .nav-m{display:none}}
+@media(max-width:1180px){.nav-d{display:none!important}}

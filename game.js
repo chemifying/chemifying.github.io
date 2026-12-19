@@ -101,6 +101,7 @@ Game.league = function (st, t) {
 Game.settle = function (st, t) {
   const lg = Game.league(st, t), cur = Game.weekKey(t);
   if (lg.week === cur) return null;
+  if (st.lgOff) { lg.week = cur; lg.xp = 0; return null; } // niet meedoen: rang bevroren
   const n = weeksBetween(lg.week, cur);
   if (n <= 0) { lg.week = cur; return null; }
   const van = lg.tier; let last = null;
@@ -213,6 +214,7 @@ if (typeof document === 'undefined' || !G.App) return;
 const A = G.App, $ = A.$;
 A.game = function () {
   if (!A.S.game || A.S.game.v !== 1) { A.S.game = Game.replay(A.S.history, A.S.toetsen); A.save(); }
+  A.S.game.lgOff = A.S.settings.competitie === false;
   return A.S.game;
 };
 const reduced = () => G.matchMedia && G.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -281,9 +283,10 @@ A.leagueInfo = function () {
   const dagen = Math.floor(left / 864e5), uren = Math.floor(left / 36e5) % 24;
   return { st, lg, L, naam: L[0], promo: L[3], behoud: L[4], xp: lg.xp, top: lg.tier === Game.LEAGUES.length - 1, resttekst: dagen ? dagen + ' d ' + uren + ' u' : uren + ' u ' + Math.floor(left / 6e4) % 60 + ' min' };
 };
+A.leagueOn = () => A.S.settings.competitie !== false;
 A.leagueCheck = function () {
   const st = A.game(), r = Game.settle(st, Date.now());
-  if (!r) return;
+  if (!r || !A.leagueOn()) return;
   A.save();
   const L = Game.LEAGUES[r.naar];
   const txt = r.uitslag === 'stijgt' ? `Promotie! Je stijgt naar <b>${L[0]}</b>.` : r.uitslag === 'zakt' ? `Je zakt naar <b>${L[0]}</b>${r.weken > 1 ? ' (je oefende ' + (r.weken - 1) + ' week niet)' : ''}. Pak je rang deze week terug!` : `Je blijft in <b>${L[0]}</b>. Nieuwe week, nieuwe kansen.`;
