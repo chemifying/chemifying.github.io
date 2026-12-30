@@ -229,6 +229,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
 .dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:0}
 .dl dt{color:var(--mute)}.dl dd{margin:0;font-weight:500}
 .v3d{position:relative;border-radius:var(--r);overflow:hidden;background:radial-gradient(120% 100% at 30% 20%,light-dark(#ffffff,#1a2340),light-dark(#e9ecf8,#0c1222));border:1px solid var(--line);aspect-ratio:4/3;min-height:280px;touch-action:none;cursor:grab}
+@media(max-width:560px){.v3d{aspect-ratio:auto;width:100%}}
 .v3d:active{cursor:grabbing}
 .v3d canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .v3d .ctl{position:absolute;right:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
@@ -290,3 +291,16 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
 .stage .v3d{border:0;background:transparent;box-shadow:none}
 .ddb.cur{color:var(--acc)}
 @media(max-width:560px){.stats-strip{display:grid;grid-template-columns:repeat(4,auto);gap:10px;font-size:12px}.stats-strip b{font-size:21px}}
+
+/* installeerbare app */
+:root[data-app] .app-link{display:none}
+.apphint{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-top:18px}
+.apphint img{border-radius:12px;flex:none}
+.apphint>div{flex:1;min-width:0;line-height:1.3}.apphint .mute{display:block;font-size:13.5px}
+#hintX{border:0;background:none;padding:0;min-width:44px;color:var(--mute)}
+@media(max-width:480px){.apphint{flex-wrap:wrap}.apphint>div{flex:1 1 150px}#hintX{order:1}#hintGo{order:2;flex:1 0 100%}}
+.appgrid{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}.appgrid>div:first-child{flex:1 1 320px;display:grid;gap:12px}
+.appd{padding:12px 18px}.appd summary{cursor:pointer;font-size:18px;min-height:44px;display:flex;align-items:center;gap:8px}.appd summary::before{content:"▸";color:var(--mute)}.appd[open] summary::before{content:"▾"}
+.steps{padding-left:1.4em;margin:.4em 0}.steps li{margin:.55em 0}
+.key{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:1px 8px;font-weight:600;vertical-align:middle}
+.appqr{padding:18px;text-align:center;max-width:240px}.appqr img{background:#fff;border-radius:12px;max-width:100%}.appqr p{margin:.6em 0 0;font-size:14px}

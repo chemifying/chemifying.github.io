@@ -9,7 +9,7 @@ const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', a
 let pass=0, fail=0; const ok=(c,m)=>{ if(c)pass++; else {fail++;console.log('MISLUKT: '+m);} };
 const user = 'test_' + Date.now().toString(36).slice(-6);
 for (const vp of [{ width: 1366, height: 900 }, { width: 375, height: 740, isMobile: true, hasTouch: true }]) {
-const ctx = await b.newContext({ viewport: vp, isMobile: !!vp.isMobile, hasTouch: !!vp.hasTouch });
+const ctx = await b.newContext({ serviceWorkers: 'block', viewport: vp, isMobile: !!vp.isMobile, hasTouch: !!vp.hasTouch });
 await ctx.route('**/config.js*', r => r.fulfill({ contentType: 'text/javascript', body: "window.CHEM_CLOUD={url:'http://localhost:54321',key:'test'};" }));
 const page = await ctx.newPage();
 page.on('pageerror', e => { fail++; console.log('pageerror', e.message); });
